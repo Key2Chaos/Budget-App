@@ -213,6 +213,91 @@ test('split part of a payment into another payee group, join it back, and Undo',
   await expect(page.locator('.split-chip')).toHaveCount(2);
 });
 
+/** Split `amount` off the first payment row into a payee group picked (or created) by `group`. */
+async function splitOff(page, amount, group, { create = false } = {}) {
+  await rows(page).first().locator('button.tx-name').click();
+  await page.locator('#payment [name=splitAmount]').fill(amount);
+  await page.locator('#payment [data-split]').click();
+  await picker(page).locator('.pick-search').fill(group);
+  if (create) await picker(page).getByRole('button', { name: new RegExp(`Create “${group}”`) }).click();
+  else await picker(page).locator('[data-pick]', { hasText: group }).first().click();
+  await expect(page.locator('#toast')).toContainText(`off into ${group}`);
+}
+
+test('a split payment is still skipped on re-import, and undoing the import takes all its parts', async ({ page }) => {
+  await withCardStatement(page);
+  await page.locator('#txSearch').fill('disney');
+  await splitOff(page, '4.99', 'Gift cards', { create: true });
+  await expect(rows(page)).toHaveCount(4);
+
+  // The same statement again: the split payment isn't offered again
+  await tab(page, 'settings');
+  await page.locator('#bankFile').setInputFiles(csv('commbank-credit-card.csv'));
+  await expect(page.locator('#import')).toContainText('already imported or ignored — skipped');
+  await expect(page.locator('#import .imp-row', { hasText: 'DISNEY' })).toHaveCount(0);
+  await page.locator('#import .sheet-head [data-close]').click();
+
+  // Undo the import: the payment and the part split off it both go
+  await page.locator('[data-action=undo-last-import]').click();
+  await expect(page.locator('#toast')).toContainText('Import undone · “Gift cards” removed (empty)');
+  await tab(page, 'txns');
+  await page.locator('#txSearch').fill('disney');
+  await expect(rows(page)).toHaveCount(0);
+  await page.locator('#txSearch').fill('gift cards');
+  await expect(rows(page)).toHaveCount(0);
+  // …and the payee group the split made, now empty, goes too
+  await tab(page, 'entries');
+  await expect(page.locator('.list .row', { hasText: 'Gift cards' })).toHaveCount(0);
+});
+
+test('split into a payee group of the other type: the sign flips, the bank total stays, and it joins back', async ({ page }) => {
+  await withCardStatement(page);
+  await page.locator('#txSearch').fill('disney');
+  await splitOff(page, '4.99', 'Salary');
+  const parts = page.locator('.tx-table tbody tr', { has: page.locator('.split-chip') });
+  await expect(parts.locator('.tx-group')).toHaveText(['Disney Plus', 'Salary']);
+  // still money out as the bank saw it, in the income group too
+  await expect(parts.locator('.tx-amt')).toHaveText(['−$9.00', '−$4.99']);
+  await expect(page.locator('.tx-sum')).toContainText('Out $41.97');
+  await parts.nth(1).locator('button.tx-name').click();
+  await expect(page.locator('#payment .pay-big')).toHaveText('−$4.99');
+  await expect(page.locator('#payment .pay-fact', { hasText: 'The bank’s payment' })).toContainText('$13.99');
+  await page.locator('#payment').getByRole('button', { name: 'Join back into Disney Plus' }).click();
+  await expect(page.locator('#toast')).toContainText('Joined back into Disney Plus');
+  await expect(page.locator('#toast')).not.toContainText('removed');            // Salary is yours: it stays
+  await expect(rows(page).first().locator('.tx-amt')).toHaveText('−$13.99');
+});
+
+test('a split payment is never matched as the other side of a transfer', async ({ page }) => {
+  await openWithSample(page);
+  // The savings statement's transfer to the card lands in a payee group of its own…
+  await tab(page, 'settings');
+  await page.locator('#bankFile').setInputFiles(csv('savings-card-payoff.csv'));
+  await expect(page.locator('#import')).toBeVisible();
+  await nameAccounts(page);
+  await page.locator('#import .sheet-head [data-apply]').click();
+  await expect(page.locator('#toast')).toContainText('Logged 2 payments');
+  // …and is split, so its amount is no longer what the bank moved
+  await tab(page, 'txns');
+  await page.locator('#txSearch').fill('transfer to xx1234');
+  await expect(rows(page)).toHaveCount(1);
+  await splitOff(page, '50', 'Groceries');
+
+  // The card statement's other side isn't matched to it, so nothing is taken out of spending
+  await tab(page, 'settings');
+  await page.locator('#bankFile').setInputFiles(csv('commbank-credit-card.csv'));
+  await expect(page.locator('#import')).toBeVisible();
+  await nameAccounts(page);
+  const pay = page.locator('#import .imp-row', { has: page.locator('.imp-desc', { hasText: 'PAYMENT RECEIVED' }) });
+  await expect(pay).not.toContainText('↔ CommBank account');
+  await expect(page.locator('#import')).not.toContainText('taken out of it');
+  await page.locator('#import .sheet-head [data-apply]').click();
+  await expect(page.locator('#toast')).not.toContainText('taken out of spending');
+  await tab(page, 'txns');
+  await page.locator('#txSearch').fill('transfer to xx1234');
+  await expect(rows(page)).toHaveCount(2);                                       // both parts still there
+});
+
 test('Where it goes opens the payments behind a figure, with how the Overview counts it', async ({ page }) => {
   await withCardStatement(page);
   await tab(page, 'overview');

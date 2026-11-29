@@ -9,7 +9,7 @@ import { showSheet, REGION, localDay, state, $, esc, uid, money, dayMonthYear, f
 import { pickGroup } from './picker.js';
 import { reload, render } from './render.js';
 import { payeeOfPayment, accountOfPayment } from './sheet-entry.js';
-import { splitIds } from './groups.js';
+import { splitIds, removeEmptyGroups, removedNote } from './groups.js';
 
 export let imp = null; // the import being reviewed
 const NEW_ACCOUNT = '+new'; // the account picker's "New account…"
@@ -218,7 +218,10 @@ export async function undoLastImport() {
   state.settings.importLog = log.slice(0, -1);
   await saveSettings();
   await reload();
-  toast(`Import undone${kept ? ` · kept ${kept} payee group${kept === 1 ? '' : 's'} with other payments` : ''}`);
+  // A payee group the app made that's now empty (e.g. one a split made) goes too
+  const removed = await removeEmptyGroups([...changed.keys()].filter(id => !gone.has(id)));
+  if (removed.length) await reload();
+  toast(`Import undone${kept ? ` · kept ${kept} payee group${kept === 1 ? '' : 's'} with other payments` : ''}${removedNote(removed)}`);
 }
 
 /** Give a payee your own name, used on the import screen, for matching and in payment notes. */

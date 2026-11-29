@@ -201,7 +201,8 @@ No backend, no account. All data lives on the device in IndexedDB.
     *Money out is − / +*. The newest balance can set **Balance now** for *Until payday* (on by default
     unless you typed a balance yourself; with several files, only one can set it).
   - **Undo last import** (Settings) takes back just the most recent import: its payments (wherever
-    they've been moved), the entries it added (unless something else is logged on them), its ignored
+    they've been moved or split), the entries it added (unless something else is logged on them) and any
+    payee group the app made that it leaves empty, its ignored
     transactions and transfers, the payees it remembered, and the balance it set. Payments you'd logged
     yourself go back to how they were. Repeat it to step back through the last 5 imports.
   - **Starting again:** Settings → *Undo bank imports* removes imported payments, the entries imports
