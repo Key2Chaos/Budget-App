@@ -405,3 +405,17 @@ test('the chart shows a month’s figures under the mouse, before any click', as
   await expect(page.locator('#sheet .c-tip')).toContainText('Expenses');
   await expect(page.locator('#sheet .c-tip')).not.toContainText('Net');
 });
+
+test('a sheet opened straight after another closes stays open, with its contents', async ({ page }) => {
+  await openWithSample(page);
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('n');
+    await expect(page.locator('#sheet[open] h2')).toHaveText('New payee group');
+    // no wait in between: the first sheet's close event comes after the second has opened
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('?');
+    await expect(page.locator('#sheet[open] h2')).toHaveText('Keyboard shortcuts');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sheet[open]')).toHaveCount(0);
+  }
+});

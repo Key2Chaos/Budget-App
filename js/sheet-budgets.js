@@ -3,6 +3,7 @@ import * as C from './calc.js';
 import * as R from './reports.js';
 import { cleanTag } from './schema.js';
 import { canonicalLabel, categoryOptions, state, $, esc, uid, money, toast, allTags, saveSettings, sheet, closeSheet } from './core.js';
+import { render } from './render.js';
 
 export let editingBudget = null;
 
@@ -77,11 +78,20 @@ export function openBudgets() {
     if (t.closest('[data-cancel-edit]')) { editingBudget = null; return openBudgets(); }
     if (del) {
       const x = budgets.find(y => y.id === del.dataset.deleteBudget);
-      if (!x || !confirm(`Delete the budget for “${x.label}”?`)) return;
+      if (!x) return;
+      const at = budgets.indexOf(x);
       state.settings.budgets = budgets.filter(y => y.id !== x.id);
       await saveSettings();
-      toast('Budget deleted');
-      return openBudgets();
+      openBudgets();
+      toast(`Budget for “${budgetLabel(x)}” deleted`, { undo: async () => {
+        const now = [...(state.settings.budgets || [])];
+        if (!now.some(y => y.id === x.id)) now.splice(Math.min(at, now.length), 0, x);
+        state.settings.budgets = now;
+        await saveSettings();
+        if ($('#budgets')) openBudgets(); else render();
+        toast(`Budget for “${budgetLabel(x)}” is back`);
+      } });
+      return;
     }
     if (t.closest('[data-save-budget]')) {
       const k = form.kind.value;

@@ -24,7 +24,11 @@ export function render() {
 }
 
 sheet.addEventListener('close', () => {
-  document.body.classList.remove('modal-open');
-  sheet.innerHTML = ''; // don't leave a hidden copy of the last sheet in the page
+  // The close event comes a moment after the sheet shuts. If another sheet opened in between
+  // (say ? straight after Esc), leave that one alone.
+  if (!sheet.open) {
+    document.body.classList.remove('modal-open');
+    sheet.innerHTML = ''; // don't leave a hidden copy of the last sheet in the page
+  }
   render(); // labels may have changed while the sheet was open
 });

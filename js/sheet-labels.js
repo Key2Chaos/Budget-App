@@ -2,6 +2,7 @@
 import { db } from './db.js';
 import { normalizeTags, cleanTag, cleanLabel } from './schema.js';
 import { LABELS, labelsOf, labelCounts, state, $, esc, toast, sheet, closeSheet } from './core.js';
+import { render } from './render.js';
 
 export let manageKind = 'category';
 
@@ -93,9 +94,27 @@ export async function renameLabel(kind, from) {
 export async function removeLabel(kind, name) {
   const meta = LABELS[kind];
   const n = labelCounts(kind).find(x => x.name === name)?.n || 0;
-  if (!confirm(`Remove the ${meta.noun} “${name}” from ${n} payee group${n === 1 ? '' : 's'}? The payee groups themselves are kept.`)) return;
+  // What Undo puts back: the label on each group that had it, and the tag filter
+  const lf = name.toLowerCase();
+  const had = state.entries.filter(e => labelsOf(kind, e).some(l => l.toLowerCase() === lf))
+    .map(e => ({ id: e.id, value: kind === 'tag' ? e.tags : e[meta.field] }));
+  const tagsBefore = state.tags;
   await changeLabel(kind, name, null);
-  state.tags = state.tags.filter(t => t.toLowerCase() !== name.toLowerCase());
-  toast(`Removed from ${n}`);
+  state.tags = state.tags.filter(t => t.toLowerCase() !== lf);
   openManage(kind);
+  toast(`${kind === 'tag' ? '#' : ''}${name} deleted · removed from ${n} payee group${n === 1 ? '' : 's'}`, { undo: async () => {
+    const now = new Date().toISOString();
+    const byId = new Map(state.entries.map(e => [e.id, e]));
+    const back = had.filter(h => byId.has(h.id)).map(h => {
+      const e = byId.get(h.id);
+      // put the label back, keeping any other change made since
+      const value = kind === 'tag' ? normalizeTags([...(e.tags || []), ...h.value]) : h.value;
+      return { ...e, [kind === 'tag' ? 'tags' : meta.field]: value, updatedAt: now };
+    });
+    if (back.length) await db.putEntries(back);
+    state.entries = await db.allEntries();
+    state.tags = tagsBefore;
+    if ($('#manage')) openManage(kind); else render();
+    toast(`${kind === 'tag' ? '#' : ''}${name} is back`);
+  } });
 }
