@@ -377,6 +377,13 @@ form.is-income .expense-only { display: none; }
 .seg.grow { flex: 1; }
 .small-link { font-size: 15px; padding: 0; }
 .bar.near span { background: var(--warn); }
+/* Set aside (Overview): two figures, then bills with how much of each should be put aside by now */
+.aside-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 16px 12px; }
+.aside-sum > div { display: flex; flex-direction: column; gap: 2px; }
+.aside-sum .muted { font-size: 13px; }
+.aside-sum strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.aside .bar { height: 5px; margin-top: 6px; max-width: 220px; }
+.aside .row-amt small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); text-align: right; }
 .bar.over span { background: var(--neg); }
 .cat-note { font-size: 13px; color: var(--muted); margin-top: 3px; }
 .cat-note.neg { color: var(--neg); font-weight: 600; }

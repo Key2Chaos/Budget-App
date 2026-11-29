@@ -82,6 +82,19 @@ test.describe('payments', () => {
     await expect(piano).toHaveCount(1);
   });
 
+  test('Set aside: bills not paid monthly, what to put aside a month and by now; a row opens the group', async ({ page }) => {
+    await openWithSample(page);
+    const aside = page.locator('#setAside');
+    await expect(aside.locator('h3')).toHaveText('Set aside');
+    await expect(aside.locator('.aside-sum')).toContainText('Put aside a month£32.15');    // Water: about £96.45 a quarter
+    const water = aside.locator('.row', { hasText: 'Water' });
+    await expect(water).toContainText('Quarterly · 10 Feb 2027');
+    await expect(water).toContainText('−£96.45');
+    await expect(aside.locator('.row', { hasText: 'Netflix' })).toHaveCount(0);           // monthly
+    await water.click();
+    await expect(page.locator('#sheet [name=name]')).toHaveValue('Water');
+  });
+
   test('varying bill: estimate follows the latest three payments; credits are left out', async ({ page }) => {
     await openWithSample(page);
     await editEntry(page, 'Water');

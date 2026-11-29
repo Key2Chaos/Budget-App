@@ -18,7 +18,6 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | # | Item | Size | Why |
 |---|------|------|-----|
-| 6 | **Set aside for yearly bills.** "Put aside $X/month to cover yearly and quarterly bills", plus a list of large bills due in the next 60 days | M | Stops annual bills being a surprise |
 | 7 | **This year vs last year.** Compare each month with the same month a year ago on the chart, or as a list | M | Fits the main goal: seeing how the budget changes |
 | 9 | **Backup reminders based on changes.** Remind after N changes since the last backup, not only after 30 days | S | Less data at risk after a busy week |
 | 10 | **Help and "What's new".** A short first-run guide, and a note after an update explaining new features | S | New features are easy to miss |
@@ -46,6 +45,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | Date | Item |
 |------|------|
+| 2026-11-30 | **Set aside** on the Overview: what to put aside a month for bills paid quarterly or less often, how much by now, and what's due in the next 60 days |
 | 2026-11-30 | **Edit in place** (D7): category, amount and tags in the Payee groups table on a computer, with Undo; a new amount applies from today |
 | 2026-11-30 | **Skip a payment** (from *To pay* or a payee group's Summary), with Undo: not due, forecast or counted until payday |
 | 2026-11-21 | First version: entries, price history, Overview chart, offline, backup to iCloud Drive |

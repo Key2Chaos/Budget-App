@@ -170,6 +170,9 @@ No backend, no account. All data lives on the device in IndexedDB.
 - **Until payday**: everything due before your next pay. Optionally enter your current balance to
   see what's left after each payment. Overdue manual payments are included. Choose which income is
   your payday in Settings.
+- **Set aside**: for bills paid quarterly, every 6 months or yearly, what to put aside a month so each
+  is covered when it's due, and about how much should be aside by now (the part of each bill's
+  period gone by). The ones due in the next 60 days are listed first, with one-offs not paid yet.
 - **Bank statement import** (Settings → Import bank statement): download a CSV from your bank and
   import it. Everything happens on the phone.
   - **Recognised automatically:** CommBank files (credit card and transaction/savings accounts),

@@ -127,6 +127,44 @@ export function untilPayday(entries, today = C.todayISO(), paydayEntryId = null)
   return { main, payday, days: C.daysBetween(today, payday), items, out, in: inc, net: inc - out };
 }
 
+/**
+ * Setting money aside for bills paid less often than monthly (quarterly, every 6 months, yearly):
+ * what to put aside each month to have each one covered when it's due, and about how much should
+ * be put aside by now for each next payment (the part of its period gone by). Expenses only, your
+ * share; ended, stopped and skipped ones left out. `soon` adds one-offs not paid yet, due within `days`.
+ */
+export function setAside(entries, today = C.todayISO(), days = 60) {
+  const bills = [];
+  const soon = [];
+  const horizon = C.addDaysISO(today, days);
+  for (const e of entries) {
+    if (e.type !== 'expense' || e.partOf) continue;
+    if (e.frequency === 'once') {
+      if (!(e.payments || []).length && e.startDate >= today && e.startDate <= horizon) {
+        soon.push({ e, due: e.startDate, amount: C.shareOf(e) * C.priceOn(e, e.startDate), once: true });
+      }
+      continue;
+    }
+    if (C.isEnded(e, today) || C.looksStopped(e, today)) continue;
+    const months = C.FREQ[C.freqOn(e, today)].months;
+    if (!(months >= 3)) continue;
+    const due = C.nextPaymentDue(e, today);
+    if (!due) continue;
+    const amount = C.shareOf(e) * C.estimateOn(e, due);
+    if (!(amount > 0)) continue;
+    const from = C.iso(C.addMonths(C.parse(due), -months));     // the period this payment covers
+    const part = Math.min(1, Math.max(0, C.daysBetween(from, today) / C.daysBetween(from, due)));
+    const bill = { e, due, amount, perMonth: amount / months, byNow: amount * part, months };
+    bills.push(bill);
+    if (due <= horizon) soon.push(bill);
+  }
+  const byDue = (a, b) => a.due.localeCompare(b.due) || b.amount - a.amount;
+  bills.sort(byDue);
+  soon.sort(byDue);
+  const sum = (list, k) => list.reduce((t, b) => t + b[k], 0);
+  return { bills, soon, perMonth: sum(bills, 'perMonth'), byNow: sum(bills, 'byNow'), soonTotal: sum(soon, 'amount'), days };
+}
+
 const signedAmount = (e, d) => (e.type === 'income' ? 1 : -1) * C.shareOf(e) * C.estimateOn(e, d);
 
 // ---------- Spreadsheet (CSV) export ----------

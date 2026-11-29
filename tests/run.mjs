@@ -374,6 +374,35 @@ test('budgets: spent, over and newly over', () => {
   assert.deepEqual(R.newlyOver(withoutDisney, entries, settings.budgets, 2026, 10).map(x => x.budget.label), ['streaming']);
 });
 
+test('set aside: bills not paid monthly, a month and by now; big ones due in the next 60 days', () => {
+  let n = 0;
+  const mk = (name, frequency, startDate, amount, more = {}) => normalizeEntry({ id: `sa${++n}`, type: 'expense', name, frequency, startDate,
+    prices: [{ from: startDate, amount, frequency }], ...more });
+  const today = '2026-11-30';
+  const entries = [
+    mk('Car rego', 'yearly', '2026-01-15', 780),                         // due 15 Jan: soon
+    mk('Home insurance', 'yearly', '2025-06-01', 1200, { share: 50 }),   // due 1 Jun, your half
+    mk('Netflix', 'monthly', '2025-01-04', 16),                          // monthly: not here
+    mk('Old yearly', 'yearly', '2024-03-01', 99, { endDate: '2026-03-01' }),
+    mk('Bonus', 'yearly', '2026-01-20', 2000, { type: 'income' }),
+    mk('Holiday', 'once', '2027-01-10', 900),                            // one-off in 41 days: soon
+    mk('Paid one-off', 'once', '2026-12-20', 50, { payments: [{ id: 'p', date: '2026-11-01', amount: 50 }] }),
+    mk('Far one-off', 'once', '2027-06-01', 300),
+  ];
+  const a = R.setAside(entries, today);
+  assert.deepEqual(a.bills.map(b => [b.e.name, b.due]), [['Car rego', '2027-01-15'], ['Home insurance', '2027-06-01']]);
+  assert.equal(a.perMonth, 780 / 12 + 600 / 12);
+  const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, `${x} ≈ ${y}`);
+  near(a.bills[0].byNow, 780 * C.daysBetween('2026-01-15', today) / 365);   // most of its year gone
+  near(a.bills[1].byNow, 600 * C.daysBetween('2026-06-01', today) / 365);
+  assert.deepEqual(a.soon.map(b => b.e.name), ['Holiday', 'Car rego']);
+  assert.equal(a.soonTotal, 1680);
+  // A skipped payment moves the bill on to the next one
+  const skipped = R.setAside([mk('Car rego', 'yearly', '2026-01-15', 780, { skips: ['2027-01-15'] })], today);
+  assert.equal(skipped.bills[0].due, '2028-01-15');
+  assert.equal(skipped.soon.length, 0);
+});
+
 test('until payday: next pay date, overdue manual payments included', () => {
   const { entries } = reportData();
   const pd = R.untilPayday(entries, '2026-11-21');
