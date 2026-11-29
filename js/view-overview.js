@@ -108,6 +108,19 @@ export function renderOverview() {
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 6);
 
+  // Bills not paid monthly: what to put aside for them, and the big ones coming up
+  const aside = R.setAside(entries, today);
+  const asideRow = b => `
+        <button class="row" data-action="edit" data-id="${b.e.id}">
+          <div class="row-main">
+            <div class="row-title">${esc(b.e.name)}</div>
+            <div class="row-sub">${b.once ? 'One-off' : esc(C.FREQ[C.freqOn(b.e, today)].label)} · ${fmtDate(b.due)} · ${relDays(C.daysBetween(today, b.due))}</div>
+            ${b.once ? '' : `<div class="bar" aria-hidden="true"><span style="width:${Math.round((100 * b.byNow) / b.amount)}%"></span></div>`}
+          </div>
+          <div class="row-amt neg">−${money(b.amount)}${b.once ? '' : `<small>${money(b.byNow)} by now</small>`}</div>
+        </button>`;
+  const later = aside.bills.filter(b => !aside.soon.includes(b));
+
   // Contracts: notice deadline (if set) or end date coming up, or recently out of contract
   const contracts = entries
     .filter(e => e.contractEnd && e.frequency !== 'once' && !(e.endDate && e.endDate < today))
@@ -336,6 +349,20 @@ export function renderOverview() {
           <div class="row-amt ${e.type === 'income' ? 'pos' : 'neg'}">${signed(e, dueAmount(e, due))}</div>
         </button>`).join('')}
       </div></section>` : ''}
+
+    ${aside.bills.length || aside.soon.length ? `<section class="card aside" data-col="side" id="setAside">
+      <div class="card-head"><h3>Set aside</h3><span class="muted">bills not paid monthly</span></div>
+      ${aside.bills.length ? `<div class="aside-sum">
+        <div><span class="muted">Put aside a month</span><strong>${money(aside.perMonth)}</strong></div>
+        <div><span class="muted">Should be aside by now</span><strong>${money(aside.byNow)}</strong></div>
+      </div>` : ''}
+      ${aside.soon.length ? `<div class="group-title">Due in the next ${aside.days} days · ${money(aside.soonTotal)}</div>
+      <div class="list">${aside.soon.map(asideRow).join('')}</div>` : ''}
+      ${later.length ? `<div class="group-title">Later</div>
+      <div class="list">${later.slice(0, 6).map(asideRow).join('')}</div>` : ''}
+      ${aside.bills.length ? `<p class="fine">Putting aside ${money(aside.perMonth)} a month covers each of these when it’s due. “By now” is the part
+        of each bill’s period gone by: about what should be put aside for it already. Your share.</p>` : ''}
+    </section>` : ''}
 
     ${catList.length ? `<section class="card">
       <div class="card-head"><h3>Where it goes</h3>
