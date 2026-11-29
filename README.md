@@ -68,6 +68,11 @@ No backend, no account. All data lives on the device in IndexedDB.
     **your note** (shown in the table and found by search), **your share** of just this payment
     (e.g. 50% of a dinner you split, or 0% of one you were paid back for; blank = the payee group's
     share) and its own **tags**. *Save* has Undo.
+  - **Split** a payment from its sheet: type an amount and choose a payee group, e.g. a gift card
+    bought with the groceries. That part becomes a payment of its own in the other group, marked
+    *split*; the parts add up to what the bank took, keep its transaction (so a re-import skips
+    them) and stay out of transfer matching. Open a part to see the whole split, or *Join back*.
+    Both have Undo.
   - Tick payments (or *Select all*) and **Tag…** them, or **Move to…** another payee group in one go. Groups the app
     made that are left empty are removed, as with every move.
   - **By payee group** shows each group's total for the payments shown and, for whole months, what
@@ -421,7 +426,7 @@ ask for the history to be rewritten if you also want it gone from old commits.
 | `js/sheet-entry.js` | The entry sheet (Summary, Transactions, Accounts), save and delete |
 | `js/sheet-budgets.js`, `js/sheet-labels.js` | The Budgets and Manage labels sheets |
 | `js/sheet-paytags.js` | Tag… on Transactions: tags on single payments |
-| `js/sheet-payment.js` | One payment, opened from Transactions: your note, your share, its tags |
+| `js/sheet-payment.js` | One payment, opened from Transactions: your note, your share, its tags, splitting it |
 | `js/importer.js` | Bank import screens: review, apply, undo (the pure logic is in `bank.js`) |
 | `js/model.js` | Your accounts and payees (format v5): pure functions, tested in `npm test` |
 | `js/picker.js` | The picker: choose a group (or payee), or type a name to create one |

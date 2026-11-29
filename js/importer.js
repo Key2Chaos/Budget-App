@@ -9,6 +9,7 @@ import { showSheet, REGION, localDay, state, $, esc, uid, money, dayMonthYear, f
 import { pickGroup } from './picker.js';
 import { reload, render } from './render.js';
 import { payeeOfPayment, accountOfPayment } from './sheet-entry.js';
+import { splitIds } from './groups.js';
 
 export let imp = null; // the import being reviewed
 const NEW_ACCOUNT = '+new'; // the account picker's "New account…"
@@ -448,12 +449,13 @@ export function knownGrouped(live) {
  */
 export function transferPool() {
   const out = (state.settings.transfers || []).map(x => ({ ...x, kind: 'transfer' }));
+  const split = splitIds(); // a split payment's amount isn't what the bank moved: never a transfer's other side
   for (const e of state.entries) {
     // A catch-all, or a payee's own entry an import added (no set schedule): where a transfer
     // ends up when its other side hasn't been imported yet
     if (!e.catchAll && !(e.fromImport && C.isIrregular(e))) continue;
     for (const p of e.payments || []) {
-      const account = p.source && accountOfPayment(p, e);
+      const account = p.source && !split.has(p.id) && accountOfPayment(p, e);
       if (!account || account === 'unknown') continue;
       out.push({ id: p.source, account: account.toLowerCase(), date: p.date, amount: e.type === 'expense' ? -p.amount : p.amount,
         kind: 'payment', entryId: e.id, paymentId: p.id });

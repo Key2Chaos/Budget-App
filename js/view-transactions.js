@@ -8,7 +8,7 @@ import { state, $, esc, money, fmtDate, monthLong, monthYear, toast, tagFiltered
 import { accountOfPayment, openSheet } from './sheet-entry.js';
 import { pickGroup } from './picker.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
-import { movePayments, removeEmptyGroups, removedNote, snapshot, restore } from './groups.js';
+import { movePayments, removeEmptyGroups, removedNote, snapshot, restore, splitIds } from './groups.js';
 import { openPaymentTags } from './sheet-paytags.js';
 import { openPayment } from './sheet-payment.js';
 import { render, reload } from './render.js'; // a cycle, but only used once everything has loaded
@@ -76,6 +76,7 @@ function accountLabel(p, e) {
 /** Every payment, with what the table shows: [{ key, p, e, date, payee, group, category, account, method, amount, mine }]. */
 export function allRows(entries = tagFiltered()) {
   const out = [];
+  const split = splitIds();
   for (const part of entries) for (const p of part.payments || []) {
     const e = part.partOf || part; // the tag filter may hand over part of a group: rows are about the group
     const amount = sign(e) * p.amount; // as the bank saw it: money out is −, a refund is +
@@ -84,7 +85,7 @@ export function allRows(entries = tagFiltered()) {
       payee: p.payee ? M.keyTitle(state.settings, p.payee) : '',
       group: e.name, category: categoryOf(e), account: accountLabel(p, e),
       method: p.method || (p.source ? '' : e.method || ''),
-      amount, mine: amount * C.payShareOf(p, e), tags: C.ownTags(p, e),
+      amount, mine: amount * C.payShareOf(p, e), tags: C.ownTags(p, e), split: split.has(p.id),
     });
   }
   return out;
@@ -174,8 +175,8 @@ export function renderTransactions() {
       <td class="tx-check"><input type="checkbox" data-sel="${esc(r.key)}" ${tx.sel.has(r.key) ? 'checked' : ''} aria-label="Select ${esc(r.payee || r.group)} on ${esc(fmtDate(r.date))}"></td>
       <td class="tx-date">${esc(fmtDate(r.date))}</td>
       <td class="tx-payee"><button type="button" class="tx-name" data-action="tx-pay" data-key="${esc(r.key)}" title="See this payment">${esc(r.payee || r.group)}</button>${r.p.memo
-        ? `<span class="tx-memo">${esc(r.p.memo)}</span>` : ''}${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length
-        ? `<span class="row-tags">${r.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
+        ? `<span class="tx-memo">${esc(r.p.memo)}</span>` : ''}${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length || r.split
+        ? `<span class="row-tags">${r.split ? '<span class="chip tiny split-chip" title="Part of one bank payment split across payee groups">split</span>' : ''}${r.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
       <td class="tx-group"><button type="button" class="link small-link" data-action="tx-open" data-id="${esc(r.e.id)}" title="Open ${esc(r.group)}">${esc(r.group)}</button></td>
       <td class="tx-cat">${esc(r.category)}</td>
       <td class="tx-acct">${esc(r.account)}</td>

@@ -77,6 +77,53 @@ export async function restore({ entries, payees, budgets }) {
   await saveSettings();
 }
 
+// ---------- Splitting one payment ----------
+// A split takes part of a payment's amount into another group as a payment of its own: same date,
+// payee, account and bank transaction (`source`, so it's never imported again), with `splitOf` the
+// id of the payment it came from. The parts add up to what the bank took, so account figures stay
+// right. "Join back" adds a part's amount back to that payment.
+
+/** The parts split off a payment (by its id), wherever they are now: [{ p, e }]. */
+export const partsOf = id => state.entries.flatMap(e => (e.payments || []).filter(p => p.splitOf === id).map(p => ({ p, e })));
+/** A payment by id, wherever it is now: { p, e } or null. */
+export function findPayment(id) {
+  for (const e of state.entries) { const p = (e.payments || []).find(x => x.id === id); if (p) return { p, e }; }
+  return null;
+}
+/** Ids of payments that are split or are parts of a split (to leave out of transfer matching, and to mark). */
+export const splitIds = () => new Set(state.entries.flatMap(e => (e.payments || []).filter(p => p.splitOf).flatMap(p => [p.id, p.splitOf])));
+
+/**
+ * Split `amount` (the same sign as the payment, smaller than it) off payment p in group e into
+ * `dest` (a group, maybe new and not saved yet). Saves; call reload() after.
+ */
+export async function splitPayment(p, e, amount, dest, id, now = new Date().toISOString()) {
+  const root = p.splitOf || p.id;
+  const left = Math.round((p.amount - amount) * 100) / 100;
+  const from = normalizeEntry({ ...e, payments: (e.payments || []).map(x => (x.id === p.id ? { ...x, amount: left } : x)), updatedAt: now });
+  await db.putEntry(from);
+  const { memo, share, tags, due, ...rest } = p; // your note, share and tags stay with what's left
+  await movePayments([{ p: { ...rest, id, amount, splitOf: root }, e: from }], dest, now);
+}
+
+/** Add a part's amount back to the payment it was split from, and take the part out. Saves; call reload() after. */
+export async function joinBack(part, e, now = new Date().toISOString()) {
+  const home = findPayment(part.splitOf);
+  if (!home) return null;
+  const amount = home.e.type === e.type ? part.amount : -part.amount;
+  if (home.e.id === e.id) {
+    await db.putEntry(normalizeEntry({ ...e, updatedAt: now, payments: e.payments.filter(x => x.id !== part.id)
+      .map(x => (x.id === home.p.id ? { ...x, amount: Math.round((x.amount + amount) * 100) / 100 } : x)) }));
+  } else {
+    await db.putEntries([
+      normalizeEntry({ ...e, updatedAt: now, payments: e.payments.filter(x => x.id !== part.id) }),
+      normalizeEntry({ ...home.e, updatedAt: now, payments: home.e.payments.map(x => (x.id === home.p.id
+        ? { ...x, amount: Math.round((x.amount + amount) * 100) / 100 } : x)) }),
+    ]);
+  }
+  return home.e;
+}
+
 /** "· Kmart Bondi removed (empty)" for a toast. */
 export const removedNote = names => (names.length
   ? ` · ${names.length === 1 ? `“${names[0]}”` : `${names.length} payee groups`} removed (empty)` : '');

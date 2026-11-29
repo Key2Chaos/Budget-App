@@ -9,7 +9,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | # | Item | Size | Why |
 |---|------|------|-----|
-| 1 | **Groups, next steps** ([docs/DESIGN.md](docs/DESIGN.md) section 8): split one transaction across groups; choose a payee and account for payments logged by hand; archive groups and accounts; "Where it goes" by payee, account or method; Balance now as the total of chosen accounts | M | The parts of the design not built in the first round |
+| 1 | **Groups, next steps** ([docs/DESIGN.md](docs/DESIGN.md) section 8): choose a payee and account for payments logged by hand; archive groups and accounts; "Where it goes" by payee, account or method; Balance now as the total of chosen accounts | M | The parts of the design not built in the first round |
 | 3 | **Add to Calendar.** Export contract end and notice dates (and optionally big yearly bills) as a calendar file, with an alert before each | S | Reminders that work offline, with no server |
 | 4 | **Duplicate entry.** A "Duplicate" button in the edit sheet | S | Faster to add similar bills |
 | 5 | **Shorter payment logs.** Show the latest 12 payments with "Show all", newest first | S | Long logs make the edit sheet very long after a year or two |
@@ -35,7 +35,6 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 11 | **Face ID / passcode lock** on opening | M | Possible with WebAuthn. A lighter lock than a banking app's |
-| 12 | **Split one bill across categories**, e.g. part of Apple One counted as cloud storage | M | Tags cover most of this today |
 | 13 | **Bank import, next steps:** a "which column is what" screen for unusual CSVs; presets for NAB, Westpac, ANZ, ING and Up; the Up Bank personal API for one-tap refresh; keep *Undo last import* history in backups | M | The basic importer is done (see Done) |
 | 14 | **Savings goals**: target, date and progress | M | |
 | 15 | **Push notifications** for bills due or notice deadlines | L | iPhone Home Screen apps support web push, but it needs a small server |
@@ -83,6 +82,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 | 2026-11-22 | Design for accounts, payees and groups agreed ([docs/DESIGN.md](docs/DESIGN.md)). `js/app.js` split into one file per screen (no change in behaviour) |
 | 2026-11-22 | Bank import: every unmatched payee gets an entry of its own (no more Everyday spending by default); very similar payees share one; transfers are taken out of those entries too. Payment log: signed amounts with ±, credits in green, "Received" / "Paid back" on income |
 | 2026-11-26 | Smarter schedules: stricter recurring detection (3+ payments, refunds and stopped ones left out); Variable estimates over 12 months, only after 3 payments, and *Don't forecast* for projects; Overview "Check these groups" for bills that stopped and Variable groups paid on a schedule; Settings → Tidy up groups (merge duplicates, suggested categories, new *Eating out* category). Bank import: you name or choose each statement's account unless it's recognised; DD/BPAYN methods; better shop names; import notes follow the group's payee |
+| 2026-11-29 | **Split one payment** across payee groups (from its sheet), e.g. a gift card in a grocery shop; Join back; parts keep the bank transaction so they're never imported again |
 | 2026-11-29 | **One payment's sheet** (click a payee on Transactions): your own note and your share of just that payment; the figures, search and export use them |
 | 2026-11-29 | **Tags on single payments**: *Tag…* on Transactions; they count in the tag filter, "Where it goes" by tag, tag budgets and the export |
 | 2026-11-29 | **Undo** after moving payments (*Move to…* on Transactions) or payees (*Put in payee group…* on Payees) |
