@@ -2,7 +2,7 @@
 import * as C from './calc.js';
 import * as R from './reports.js';
 import { cleanTag } from './schema.js';
-import { canonicalLabel, categoryOptions, state, $, esc, uid, money, toast, allTags, saveSettings, sheet, closeSheet } from './core.js';
+import { showSheet, canonicalLabel, categoryOptions, state, $, esc, uid, money, toast, allTags, saveSettings, sheet, closeSheet } from './core.js';
 import { render } from './render.js';
 
 export let editingBudget = null;
@@ -115,5 +115,5 @@ export function openBudgets() {
     }
   });
 
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
 }

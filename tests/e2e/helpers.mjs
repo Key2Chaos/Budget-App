@@ -10,7 +10,7 @@ export const fixturePath = name => fileURLToPath(new URL(`../fixtures/${name}`, 
 export const readFixture = name => JSON.parse(readFileSync(fixturePath(name), 'utf8'));
 
 /**
- * `page` with: a frozen clock, every confirm() accepted, prompt() answered from `page.answers`
+ * `page` with: a frozen clock, every confirm() accepted (unless `false` is next in `page.answers`), prompt() answered from `page.answers`
  * (or its default), dialog messages recorded in `page.dialogs`, and a check at the end that
  * nothing was written to the browser console as an error.
  */
@@ -25,6 +25,7 @@ export const test = base.extend({
     page.on('dialog', async d => {
       page.dialogs.push(d.message());
       if (d.type() === 'prompt') await d.accept(page.answers.length ? page.answers.shift() : d.defaultValue());
+      else if (d.type() === 'confirm' && page.answers[0] === false) { page.answers.shift(); await d.dismiss(); }
       else await d.accept();
     });
     await use(page);

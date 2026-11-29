@@ -5,7 +5,7 @@ import * as C from './calc.js';
 import * as Bank from './bank.js';
 import * as M from './model.js';
 import { normalizeEntry, cleanLabel } from './schema.js';
-import { REGION, localDay, state, $, esc, uid, money, dayMonthYear, fmtDate, toast, saveSettings, sheet, closeSheet, newGroup } from './core.js';
+import { showSheet, REGION, localDay, state, $, esc, uid, money, dayMonthYear, fmtDate, toast, saveSettings, sheet, closeSheet, newGroup } from './core.js';
 import { pickGroup } from './picker.js';
 import { reload, render } from './render.js';
 import { payeeOfPayment, accountOfPayment } from './sheet-entry.js';
@@ -154,7 +154,7 @@ export function openUndoImports() {
     await reload();
     toast('Bank imports undone');
   });
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
 }
 
 /**
@@ -850,7 +850,7 @@ export function openImport() {
     if (t.closest('[data-apply]')) await applyImport();
   });
 
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
 }
 
 /**

@@ -2,13 +2,13 @@
 import { db } from './db.js';
 import * as C from './calc.js';
 import { APP_ID, SCHEMA_VERSION, migrateBackup } from './schema.js';
-import { state, $, esc, uid, fmtCache, fmtDate, toast, saveSettings, view, wideScreen } from './core.js';
+import { state, $, esc, uid, fmtCache, fmtDate, toast, saveSettings, view, wideScreen, panelScreen, panelOpen, showSheet } from './core.js';
 import { reload, render } from './render.js';
 import { renderEntries } from './view-entries.js';
 import { txActions, txInput, txChange, drillDown } from './view-transactions.js';
 import { payeeActions, payeeInput, payeeChange } from './view-payees.js';
 import { accountActions, accountChange } from './view-accounts.js';
-import { openSheet } from './sheet-entry.js';
+import { openSheet, switchGroup } from './sheet-entry.js';
 import { manageBudgets } from './sheet-budgets.js';
 import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport } from './importer.js';
 import { openManage } from './sheet-labels.js';
@@ -49,7 +49,7 @@ const actions = {
     await reload();
     toast('Sample data added — erase it any time in Settings');
   },
-  edit: t => openSheet(state.entries.find(e => e.id === t.dataset.id)),
+  edit: t => switchGroup(state.entries.find(e => e.id === t.dataset.id)),
   drill: t => { const d = t.dataset; drillDown({ kind: d.kind, value: d.value, period: d.period, type: d.type, label: d.label,
     amount: d.amount === '' ? null : Number(d.amount), note: d.note }); },
   range: t => { state.range = t.dataset.range === 'all' ? 'all' : Number(t.dataset.range); state.sel = null; render(); },
@@ -200,6 +200,9 @@ wideScreen.addEventListener('change', () => {
   }
   if (state.tab === 'overview' || state.tab === 'entries') render();
 });
+
+// The side panel needs a wide window: narrower, the payee group becomes a pop-up again
+panelScreen.addEventListener('change', () => { if (panelOpen() && !panelScreen.matches) showSheet(); });
 
 // ---------- Boot ----------
 (async function init() {

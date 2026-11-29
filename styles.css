@@ -774,3 +774,21 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 0.5px s
 .c-tip-net { border-top: 0.5px solid var(--line); margin-top: 3px; padding-top: 4px; }
 .c-tip-row b.pos { color: var(--pos); } .c-tip-row b.neg { color: var(--neg); }
 .c-tip .sw { margin-right: 0; }
+
+/* ---------- A payee group in a side panel, beside the Payee groups table ---------- */
+:root { --panel-w: 460px; }
+@media (min-width: 1100px) {
+  body.panel-open { padding-right: var(--panel-w); }
+  dialog#sheet.panel {
+    position: fixed; inset: 0 0 0 auto; z-index: 50; margin: 0;
+    width: var(--panel-w); max-width: none; height: 100%; max-height: none; border-radius: 0;
+    border-left: 0.5px solid var(--line); box-shadow: -8px 0 30px rgba(0, 0, 0, 0.08);
+  }
+  dialog#sheet.panel[open] { animation: panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes panel-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* the table makes room: the columns the panel also shows go */
+  body.panel-open .g-table .g-sched, body.panel-open .g-table .g-last { display: none; }
+  body.panel-open #toast { left: calc(50% + (var(--side-w) - var(--panel-w)) / 2); }
+  .g-table tbody tr.open td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .g-table tbody tr.open .g-open { color: var(--accent); }
+}

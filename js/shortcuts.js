@@ -1,9 +1,9 @@
 // Keyboard shortcuts, the "?" list of them, and dropping a file anywhere on the window to import it.
-import { state, $, toast, sheet, closeSheet, keepToast, wideScreen } from './core.js';
+import { showSheet, state, $, toast, sheet, closeSheet, keepToast, wideScreen, panelOpen } from './core.js';
 import { render } from './render.js';
 import { renderTransactions } from './view-transactions.js';
 import { renderPayeesPage } from './view-payees.js';
-import { openSheet } from './sheet-entry.js';
+import { openSheet, switchGroup } from './sheet-entry.js';
 import { startBankImport } from './importer.js';
 import { importBackup } from './backup.js';
 
@@ -18,12 +18,14 @@ export const SHORTCUTS = [
   ['1 – 4', 'Overview, Payee groups, Transactions, Settings'],
   ['5, 6', 'Payees, Accounts (on a computer)'],
   ['Esc', 'Close what’s open, or clear the ticked rows'],
+  ['↑, ↓', 'The previous or next payee group, in the side panel'],
   ['Ctrl Z', 'Undo, while the message with Undo shows'],
   ['?', 'This list'],
 ];
 
 const typing = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-const dialogOpen = () => !!document.querySelector('dialog[open]');
+// a pop-up, which takes the keys; the side panel doesn't
+const dialogOpen = () => !!document.querySelector('dialog:modal');
 
 function goTo(tab) {
   if (state.tab === tab) return;
@@ -58,7 +60,7 @@ export function openShortcuts() {
     </div>
   </div>`;
   $('#keys').addEventListener('click', ev => { if (ev.target.closest('[data-close]')) closeSheet(); });
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
   keepToast();
 }
 
@@ -72,7 +74,11 @@ function onKey(ev) {
     toast.undo();
     return;
   }
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || typing(ev.target)) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  // Esc shuts the side panel, even from a box in it (as it does a pop-up)
+  if (k === 'Escape' && panelOpen() && !dialogOpen()) { ev.preventDefault(); closeSheet(); return; }
+  if (typing(ev.target)) return;
+  if ((k === 'ArrowDown' || k === 'ArrowUp') && panelOpen() && !dialogOpen()) { ev.preventDefault(); stepGroup(k === 'ArrowDown' ? 1 : -1); return; }
   if (k === 'Escape') {
     if (dialogOpen()) return; // the dialog closes itself
     const sel = state.tab === 'txns' ? state.tx?.sel : state.tab === 'payees' ? state.payeeView?.sel : null;
@@ -89,6 +95,15 @@ function onKey(ev) {
     ev.preventDefault();
     goTo(tab);
   }
+}
+
+/** The next (1) or previous (-1) payee group in the table, into the side panel. */
+function stepGroup(by) {
+  const rows = [...document.querySelectorAll('.g-table tbody tr[data-id]')];
+  const i = rows.findIndex(tr => tr.dataset.id === sheet.dataset.entry);
+  const tr = rows[i + by];
+  if (!tr) return;
+  if (switchGroup(state.entries.find(e => e.id === tr.dataset.id))) tr.scrollIntoView({ block: 'nearest' });
 }
 
 // ---------- Drop a file anywhere to import it ----------

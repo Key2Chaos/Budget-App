@@ -6,7 +6,7 @@ import * as Bank from './bank.js';
 import * as M from './model.js';
 import { normalizeEntry, normalizeTags, cleanTag } from './schema.js';
 import { STARTER_TAGS, canonicalLabel, categoryOptions, methodOptions, state, $, esc, uid, money, fmtDate, toast, allTags, saveSettings, sheet, closeSheet, newGroup,
-  FORECAST_MONTHS, compactMoney, monthShort, monthLong, monthYear, wideScreen } from './core.js';
+  FORECAST_MONTHS, compactMoney, monthShort, monthLong, monthYear, wideScreen, panelScreen, panelOpen, showSheet } from './core.js';
 import { buildChart, attachChart } from './chart.js';
 import { chartTip } from './view-overview.js';
 import { pickGroup } from './picker.js';
@@ -224,7 +224,7 @@ export function drawGroupChart(card, entry) {
   const data = C.series([entry], start.getFullYear(), start.getMonth(), past + ahead);
   const currentIdx = past - 1;
   const ctl = buildChart(data, {
-    currentIdx, keys: [key], wide: wideScreen.matches, axisFmt: compactMoney,
+    currentIdx, keys: [key], wide: wideScreen.matches && !panelOpen(), axisFmt: compactMoney,
     label: `${entry.name} by month`,
     monthFmt: d => (d.m === 0 ? String(d.y) : monthShort.format(new Date(d.y, d.m, 1))),
   });
@@ -574,11 +574,43 @@ export function openSheet(entry = null, tab = 'summary') {
     if (mv) choosePaymentGroup(entry, mv.dataset.movePayment);
   });
 
-  if (!isNew) drawGroupChart($('.group-chart', form), entry);
-  document.body.classList.add('modal-open');
-  if (!sheet.open) sheet.showModal();
+  // On a computer, a payee group opened from the Payee groups table sits in a panel beside it
+  const asPanel = !isNew && panelScreen.matches && state.tab === 'entries';
+  showSheet({ panel: asPanel });
+  if (!isNew) drawGroupChart($('.group-chart', form), entry); // after: the panel is narrower than the pop-up
+  sheet.dataset.entry = isNew ? '' : entry.id;
+  markOpenRow();
   sheet.scrollTop = 0;
+  form._snap = formSnap(form); // to tell later whether anything was changed
   if (isNew) setTimeout(() => form.name.focus(), 350);
+}
+
+/** What the form holds now, to compare with what it held when opened. */
+const formSnap = form => JSON.stringify([[...new FormData(form)].map(([k, v]) => [k, String(v)]),
+  [...form.querySelectorAll('[data-remove-tag]')].map(b => b.dataset.removeTag)]);
+
+/** Highlight the row of the payee group open in the side panel (none when it's shut). */
+export function markOpenRow() {
+  const id = panelOpen() ? sheet.dataset.entry : null;
+  for (const tr of document.querySelectorAll('.g-table tbody tr[data-id]')) tr.classList.toggle('open', tr.dataset.id === id);
+}
+
+/**
+ * Open a payee group from a list. With the side panel open, it replaces the group there (on the
+ * same page: Summary, Transactions or Accounts), after asking if that one has unsaved changes.
+ * Returns false if it stayed put.
+ */
+export function switchGroup(entry) {
+  if (!entry) return false;
+  const form = $('#entryForm');
+  if (!panelOpen() || !form) { openSheet(entry); return true; }
+  if (sheet.dataset.entry === entry.id) return false;
+  if (form._snap !== formSnap(form)) {
+    const cur = state.entries.find(e => e.id === sheet.dataset.entry);
+    if (!confirm(`Discard your changes to “${cur?.name || 'this payee group'}”?`)) return false;
+  }
+  openSheet(entry, form.querySelector('[data-page].on')?.dataset.page || 'summary');
+  return true;
 }
 
 
