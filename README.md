@@ -133,6 +133,9 @@ No backend, no account. All data lives on the device in IndexedDB.
     (on income: **Paid back**) and are left out of the estimate.
 - **Manual payments** (cash, bank transfer): switch on *Manual payment*. They appear under **To
   pay** on the Overview with a **Mark paid** button. Missed ones show as overdue.
+- **Skip a payment** (a payment holiday, a month it doesn't apply): *Skip* under **To pay**, or
+  *Skip the … payment* on any payee group's Summary. A skipped date isn't due, forecast or counted
+  until payday; the Summary lists it, and tapping it takes the skip back. Paid anyway, it counts.
 - **Your share**: for split bills, set your % and only your part counts in totals. The full bill
   is still stored. A single payment can have its own share (open it from Transactions), e.g. a
   dinner you split this once in a group that's otherwise all yours.

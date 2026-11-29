@@ -166,6 +166,28 @@ test('manual payments: paid / overdue / to pay', () => {
   assert.deepEqual(C.toPay(entries, '2026-11-25').map(x => x.due), ['2026-11-03', '2026-12-03']);
 });
 
+test('skip a payment: not to pay, not forecast, the next due date moves on; one paid anyway still counts', () => {
+  const { entries } = migrateBackup(load('v2-2026-11-payments-share-notice.json'));
+  const wc = entries.find(e => e.name === 'Window cleaner');          // $20 monthly on the 3rd, by hand
+  const skipped = normalizeEntry({ ...wc, skips: ['2026-12-03', 'not a date', '2026-12-03'] });
+  assert.deepEqual(skipped.skips, ['2026-12-03']);                     // tidied: dates only, once each
+  assert.deepEqual(normalizeEntry(wc).skips, []);                      // older data: none
+  // To pay, next due and until payday leave it out
+  assert.deepEqual(C.toPay([skipped], '2026-11-25').map(x => x.due), ['2026-11-03']);
+  assert.equal(C.nextDue(skipped, '2026-11-04'), '2026-12-03');        // the schedule itself is unchanged
+  assert.equal(C.nextPaymentDue(skipped, '2026-11-04'), '2027-01-03');
+  // The forecast drops one month's payment: the billing period up to 3 Dec costs nothing
+  const months = e => [[2026, 10], [2026, 11], [2027, 0]].reduce((s, [y, m]) => s + C.monthAmount(e, y, m), 0);
+  const saved = months(wc) - months(skipped);
+  assert.ok(Math.abs(saved - 20) < 1, `about $20 less, got ${saved}`);
+  // Paid anyway: the payment counts as usual
+  const paid = { ...skipped, payments: [...skipped.payments, { id: 'x', date: '2026-12-03', amount: 20, due: '2026-12-03', note: '' }] };
+  const paidNoSkip = { ...wc, payments: paid.payments };
+  assert.ok(Math.abs(months(paid) - months(paidNoSkip)) < 1e-9);
+  // One-offs have no due dates to skip
+  assert.deepEqual(normalizeEntry({ ...wc, frequency: 'once', prices: [{ from: wc.startDate, amount: 20, frequency: 'once' }], skips: ['2026-12-03'] }).skips, []);
+});
+
 test('notice period moves the deadline earlier', () => {
   const { entries } = migrateBackup(load('v2-2026-11-payments-share-notice.json'));
   assert.equal(C.noticeBy(entries.find(e => e.name === 'Phone contract')), '2026-11-15');

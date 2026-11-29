@@ -166,6 +166,7 @@ export function normalizeEntry(raw) {
     noForecast: !!raw.noForecast,                  // no set schedule, and not expected again (a project, a trip)
     keepGoingFrom: isDate(raw.keepGoingFrom) ? raw.keepGoingFrom : null, // "still going" after it looked stopped
     scheduleDismissed: FREQ[raw.scheduleDismissed] ? raw.scheduleDismissed : null, // a suggested schedule you said no to
+    skips: once ? [] : [...new Set(Array.isArray(raw.skips) ? raw.skips.filter(isDate) : [])].sort(), // due dates that won't be paid
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
   };

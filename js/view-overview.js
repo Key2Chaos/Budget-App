@@ -103,7 +103,7 @@ export function renderOverview() {
   const horizon = C.addDaysISO(today, 14);
   const upcoming = entries
     .filter(e => !e.manual && !e.partOf)
-    .map(e => ({ e, due: C.nextDue(e, today) }))
+    .map(e => ({ e, due: C.nextPaymentDue(e, today) }))
     .filter(x => x.due && x.due <= horizon)
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 6);
@@ -181,7 +181,10 @@ export function renderOverview() {
             <div class="row-sub ${overdue ? 'neg' : ''}">${overdue ? 'Overdue · was due ' : 'Due '}${fmtDate(due)} · ${relDays(C.daysBetween(today, due))}</div>
           </button>
           <div class="row-amt ${e.type === 'income' ? 'pos' : 'neg'}">${signed(e, dueAmount(e, due))}</div>
-          <button class="btn small" data-action="mark-paid" data-id="${e.id}" data-due="${due}">${e.type === 'income' ? 'Received' : 'Mark paid'}</button>
+          <div class="pay-btns">
+            <button class="btn small" data-action="mark-paid" data-id="${e.id}" data-due="${due}">${e.type === 'income' ? 'Received' : 'Mark paid'}</button>
+            <button class="btn small" data-action="skip-due" data-id="${e.id}" data-due="${due}" aria-label="Skip ${esc(e.name)} due ${esc(fmtDate(due))}">Skip</button>
+          </div>
         </div>`).join('')}
       </div></section>` : ''}
 

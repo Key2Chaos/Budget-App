@@ -49,6 +49,39 @@ test.describe('payments', () => {
     await expect(row(page, 'Window cleaner')).toContainText('Last £22.00 on 21 Nov');
   });
 
+  test('skip a payment: from To pay or the payee group, with Undo; Save keeps it', async ({ page }) => {
+    await openWithSample(page);
+    const piano = card(page, 'To pay').locator('.pay-item', { hasText: 'Piano lessons' });
+    await piano.locator('[data-action=skip-due]').click();
+    await expect(page.locator('#toast')).toContainText('Skipped Piano lessons on 26 Nov');
+    await expect(piano).toHaveCount(0);
+    await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('#toast')).toContainText('Piano lessons is due on 26 Nov again');
+    await expect(piano).toHaveCount(1);
+
+    // From the payee group: the next due date moves on, and the skip is listed
+    await editEntry(page, 'Piano lessons');
+    const sum = page.locator('#sheet .sum-card');
+    const nextDue = sum.locator('.stat', { hasText: 'Next due' });
+    await expect(nextDue).toContainText('26 Nov');
+    await sum.getByRole('button', { name: 'Skip the 26 Nov payment' }).click();
+    await expect(page.locator('#sheet .sum-card [data-unskip]')).toHaveText(/26 Nov/);
+    await expect(page.locator('#sheet .sum-card .stat', { hasText: 'Next due' })).not.toContainText('26 Nov');
+    // Saving the sheet (opened before the skip) keeps it
+    await save(page);
+    await tab(page, 'overview');
+    await expect(piano).toHaveCount(0);
+
+    // …and taking it back from the payee group brings it back to To pay
+    await editEntry(page, 'Piano lessons');
+    await page.locator('#sheet [data-unskip]').click();
+    await expect(page.locator('#toast')).toContainText('Piano lessons is due on 26 Nov again');
+    await expect(page.locator('#sheet .sum-card [data-unskip]')).toHaveCount(0);
+    await page.locator('#sheet [data-close]').first().click();
+    await tab(page, 'overview');
+    await expect(piano).toHaveCount(1);
+  });
+
   test('varying bill: estimate follows the latest three payments; credits are left out', async ({ page }) => {
     await openWithSample(page);
     await editEntry(page, 'Water');

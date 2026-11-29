@@ -106,7 +106,7 @@ export function untilPayday(entries, today = C.todayISO(), paydayEntryId = null)
   if (!incomes.length) return null;
   const main = incomes.find(e => e.id === paydayEntryId)
     || [...incomes].sort((a, b) => C.monthlyEquivalent(b, today) - C.monthlyEquivalent(a, today))[0];
-  const payday = C.nextDue(main, C.addDaysISO(today, 1));
+  const payday = C.nextPaymentDue(main, C.addDaysISO(today, 1));
   if (!payday) return null;
   const lastDay = C.addDaysISO(payday, -1);
 
@@ -117,7 +117,7 @@ export function untilPayday(entries, today = C.todayISO(), paydayEntryId = null)
   for (const e of entries) {
     if (e.id === main.id) continue;
     for (const d of C.occurrences(e, today, lastDay)) {
-      if (e.manual && C.isPaid(e, d)) continue;
+      if ((e.manual && C.isPaid(e, d)) || C.isSkipped(e, d)) continue;
       items.push({ e, date: d, due: d, overdue: false, amount: signedAmount(e, d) });
     }
   }
@@ -163,7 +163,7 @@ export function entriesRows(entries, today = C.todayISO()) {
         C.FREQ[once ? 'once' : C.freqOn(e, today)].label,
         once ? C.priceOn(e, e.startDate) : C.estimateOn(e, today),
         e.share ?? 100, monthlyAt(e, today), 12 * monthlyAt(e, today),
-        e.startDate, C.nextDue(e, today), e.contractEnd, e.noticeDays, e.endDate,
+        e.startDate, C.nextPaymentDue(e, today), e.contractEnd, e.noticeDays, e.endDate,
         !!e.variable, !!e.manual, (e.tags || []).join(' '), e.notes,
       ];
     });
