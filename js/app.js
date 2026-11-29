@@ -9,6 +9,7 @@ import { txActions, txInput, txChange, drillDown } from './view-transactions.js'
 import { payeeActions, payeeInput, payeeChange } from './view-payees.js';
 import { accountActions, accountChange } from './view-accounts.js';
 import { openSheet, switchGroup, setSkip } from './sheet-entry.js';
+import { startCellEdit } from './cell-edit.js';
 import { manageBudgets } from './sheet-budgets.js';
 import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport } from './importer.js';
 import { openManage } from './sheet-labels.js';
@@ -50,6 +51,7 @@ const actions = {
     toast('Sample data added — erase it any time in Settings');
   },
   edit: t => switchGroup(state.entries.find(e => e.id === t.dataset.id)),
+  'cell-edit': t => startCellEdit(t),
   drill: t => { const d = t.dataset; drillDown({ kind: d.kind, value: d.value, period: d.period, type: d.type, label: d.label,
     amount: d.amount === '' ? null : Number(d.amount), note: d.note }); },
   range: t => { state.range = t.dataset.range === 'all' ? 'all' : Number(t.dataset.range); state.sel = null; render(); },
@@ -139,7 +141,7 @@ const actions = {
 };
 
 view.addEventListener('click', ev => {
-  if (ev.target.closest('.tx-check')) return; // a tick box in a table row that opens something: just tick it
+  if (ev.target.closest('.tx-check, .cell-input')) return; // a tick box or text box in a table row that opens something
   const t = ev.target.closest('[data-action]');
   if (t && actions[t.dataset.action]) actions[t.dataset.action](t, ev);
 });

@@ -14,12 +14,6 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 | 4 | **Duplicate entry.** A "Duplicate" button in the edit sheet | S | Faster to add similar bills |
 | 5 | **Shorter payment logs.** Show the latest 12 payments with "Show all", newest first | S | Long logs make the edit sheet very long after a year or two |
 
-## Desktop ideas (from the 27 Nov 2026 review)
-
-| # | Item | Size | Why |
-|---|------|------|-----|
-| D7 | **Edit in place** in the tables: category, amount, tags | M | Fewer trips into the edit sheet |
-
 ## Soon
 
 | # | Item | Size | Why |
@@ -52,6 +46,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | Date | Item |
 |------|------|
+| 2026-11-30 | **Edit in place** (D7): category, amount and tags in the Payee groups table on a computer, with Undo; a new amount applies from today |
 | 2026-11-30 | **Skip a payment** (from *To pay* or a payee group's Summary), with Undo: not due, forecast or counted until payday |
 | 2026-11-21 | First version: entries, price history, Overview chart, offline, backup to iCloud Drive |
 | 2026-11-21 | Tags and the tag filter. Secret-protection hooks. Old backups keep working (schema versions + tests) |

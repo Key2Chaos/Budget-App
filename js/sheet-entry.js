@@ -623,6 +623,22 @@ export function openSheet(entry = null, tab = 'summary') {
   if (isNew) setTimeout(() => form.name.focus(), 350);
 }
 
+/** Is group `id` open in the side panel with changes not saved yet? */
+export function panelBusyWith(id) {
+  const form = $('#entryForm');
+  return !!form && panelOpen() && sheet.dataset.entry === id && form._snap !== formSnap(form);
+}
+
+/** After group `id` was changed elsewhere (e.g. edited in the table), show it afresh in the side panel if it's open there. */
+export function refreshPanel(id) {
+  const form = $('#entryForm');
+  const fresh = state.entries.find(e => e.id === id);
+  if (!form || !fresh || !panelOpen() || sheet.dataset.entry !== id) return;
+  const top = sheet.scrollTop;
+  openSheet(fresh, form.querySelector('[data-page].on')?.dataset.page || 'summary');
+  sheet.scrollTop = top;
+}
+
 /** What the form holds now, to compare with what it held when opened. */
 const formSnap = form => JSON.stringify([[...new FormData(form)].map(([k, v]) => [k, String(v)]),
   [...form.querySelectorAll('[data-remove-tag]')].map(b => b.dataset.removeTag)]);

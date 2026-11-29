@@ -28,7 +28,8 @@ No backend, no account. All data lives on the device in IndexedDB.
 - **Payee groups on a computer** are a table: name and tags, category, schedule, next due, amount,
   what each costs a month (or a year, or the last 12 months, following the Overview's switch) and
   when it was last paid. Click a heading to sort by it, and again to reverse it; it starts with the
-  biggest a month first. Click a row to open the group: in a window 1100px or wider it opens in a
+  biggest a month first. Click a category, amount or tags to **edit it in place** (Enter saves, Esc
+  cancels, with Undo; a new amount applies from today, like a price rise). Click a row to open the group: in a window 1100px or wider it opens in a
   panel beside the table, which stays usable. Click another row, or press `↑`/`↓`, to switch
   (you're asked first if there are unsaved changes); `Esc` shuts it. A phone keeps the list (Recurring, One-off,
   Ended).

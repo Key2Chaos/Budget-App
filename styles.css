@@ -720,6 +720,16 @@ button.tx-name:hover { color: var(--accent); text-decoration: underline; }
   .g-table tbody tr:hover td { background: color-mix(in srgb, var(--fill) 50%, transparent); }
   .g-table tbody tr:hover .g-open { color: var(--accent); }
 }
+/* Edit in place: a cell you can click to change, and its text box */
+.cell-edit { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; font: inherit; color: inherit;
+  text-align: inherit; cursor: text; }
+.g-name .cell-edit { display: block; margin-top: 1px; }
+.cell-edit:hover, .cell-edit:focus-visible { background: var(--fill); outline: 1px dashed var(--line); }
+.cell-add { color: var(--muted); font-size: 12px; font-weight: 400; opacity: 0; }
+.g-table tbody tr:hover .cell-add, .cell-edit:focus-visible .cell-add { opacity: 1; }
+.cell-input { width: 100%; min-width: 7em; font: inherit; font-weight: 400; color: var(--text); padding: 4px 6px;
+  border: 1px solid var(--accent); border-radius: 6px; background: var(--card); }
+.cell-input.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Sidebar shortcuts to Payees and Accounts: computers only */
 .tabbar .side-only { display: none; }

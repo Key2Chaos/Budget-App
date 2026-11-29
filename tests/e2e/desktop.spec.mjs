@@ -449,7 +449,7 @@ test('Payee groups: a group opens in a side panel beside the table, and arrow ke
   const rowOf = name => page.locator('.g-table tbody tr', { has: page.locator('.g-open', { hasText: new RegExp(`^${name}$`) }) });
   const ids = await page.locator('.g-table tbody tr[data-id]').evaluateAll(trs => trs.map(t => t.dataset.id));
   const names = await page.locator('.g-table tbody .g-open').allTextContents();
-  await rowOf(names[0]).locator('.g-cat').click();
+  await rowOf(names[0]).locator('.g-sched').click();
   const panel = page.locator('#sheet.panel[open]');
   await expect(panel).toHaveCount(1);
   expect(await page.locator('#sheet').evaluate(d => d.matches(':modal'))).toBe(false);
@@ -532,4 +532,69 @@ test('the side panel gives way: a pop-up, another tab, or a narrower window', as
   await expect(page.locator('#sheet[open]')).toHaveCount(1);
   expect(await page.locator('#sheet').evaluate(d => d.matches(':modal'))).toBe(true);
   await expect(page.locator('#sheet [name=name]')).not.toHaveValue('');
+});
+
+test('Payee groups: edit a category, an amount or tags in place, with Undo; the side panel follows', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'entries');
+  const rowOf = name => page.locator('.g-table tbody tr', { has: page.locator('.g-open', { hasText: new RegExp(`^${name}$`) }) });
+  const netflix = rowOf('Netflix');
+  const input = page.locator('.g-table .cell-input');
+  const toast = page.locator('#toast');
+
+  // Category: snaps to an existing spelling; Undo puts it back
+  await netflix.locator('.g-cat .cell-edit').click();
+  await expect(input).toBeFocused();
+  await expect(page.locator('#sheet[open]')).toHaveCount(0);                 // editing, not opening the group
+  await input.fill('health');
+  await input.press('Enter');
+  await expect(toast).toContainText('Netflix: category Health');
+  await expect(netflix.locator('.g-cat')).toHaveText('Health');
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast).toContainText('Netflix put back as it was');
+  await expect(netflix.locator('.g-cat')).toHaveText('Subscriptions');
+
+  // Esc leaves it as it was
+  await netflix.locator('.g-cat .cell-edit').click();
+  await input.fill('Something else');
+  await input.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(netflix.locator('.g-cat')).toHaveText('Subscriptions');
+
+  // Amount: not an amount is refused; a new one changes from today (earlier months keep theirs)
+  await netflix.locator('.g-amt .cell-edit').click();
+  await input.fill('lots');
+  await input.press('Enter');
+  await expect(toast).toContainText('That doesn’t look like an amount.');
+  await input.fill('24.99');
+  await input.press('Enter');
+  await expect(toast).toContainText(/Netflix: .24\.99 monthly from today/);
+  await expect(netflix.locator('.g-amt')).toContainText('24.99');
+  // changed again the same day: that new amount is corrected, not a second change added
+  await netflix.locator('.g-amt .cell-edit').click();
+  await input.fill('25.99');
+  await input.press('Enter');
+  await expect(toast).toHaveText(/^Netflix: .25\.99 monthly\s*Undo$/);
+  await shot(page, 'edit-in-place');
+
+  // Tags, typed with or without #
+  await netflix.locator('.g-name .cell-edit').click();
+  await input.fill('#Kids shared');
+  await input.press('Enter');
+  await expect(toast).toContainText('Netflix: #kids #shared');
+  await expect(netflix.locator('.g-name .chip')).toHaveText(['#kids', '#shared']);
+
+  // With the group open in the side panel, the panel shows the change
+  await netflix.locator('.g-sched').click();
+  const panel = page.locator('#sheet.panel[open]');
+  await expect(panel.locator('[name=name]')).toHaveValue('Netflix');
+  await netflix.locator('.g-cat .cell-edit').click();
+  await input.fill('Entertainment');
+  await input.press('Enter');
+  await expect(panel.locator('[name=category]')).toHaveValue('Entertainment');
+  // …but not while it has changes you haven't saved
+  await panel.locator('[name=name]').fill('Netflix Premium');
+  await netflix.locator('.g-cat .cell-edit').click();
+  await expect(toast).toContainText('Save or cancel your changes to Netflix first');
+  await expect(input).toHaveCount(0);
 });
