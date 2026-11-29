@@ -40,7 +40,7 @@ test('chart: tapping a month updates the readout', async ({ page }) => {
 test('tag filter narrows the Overview and can be cleared', async ({ page }) => {
   await openWithSample(page);
   await page.locator('.tagbar .chip[data-tag=shared]').first().click();
-  await expect(page.getByText('Showing only payee groups tagged #shared')).toBeVisible();
+  await expect(page.getByText('Showing only payee groups and payments tagged #shared')).toBeVisible();
   await expect(page.locator('.summary .net .k')).toHaveText('Net for these tags');
   await page.locator('[data-action=tags-clear]').first().click();
   await expect(page.locator('.summary .net .k')).toHaveText('Left over');

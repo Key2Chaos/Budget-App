@@ -193,19 +193,30 @@ function normalizeShare(v) {
 
 /** Logged payments: { id, date, amount (negative = refund/credit), due (which payment it settles), note,
  *  source (bank transaction id, if imported), payee and account (imported: which payee key and account key),
- *  method (how it was paid; v5, optional — hand-logged ones use their entry's method), handLogged (logged by hand, then matched by an import) }. */
+ *  method (how it was paid; v5, optional — hand-logged ones use their entry's method), handLogged (logged by hand, then matched by an import),
+ *  tags (optional, Nov 2026: this payment's own tags, on top of its entry's), share (optional, Nov 2026: your % of
+ *  this payment, 0–100, instead of its entry's), memo (optional, Nov 2026: your own note; `note` is the bank's text) }. */
 function normalizePayments(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter(p => p && typeof p === 'object')
-    .map((p, i) => ({
-      ...p,
-      id: str(p.id) || `p${i}-${str(p.date)}`,
-      date: str(p.date),
-      amount: typeof p.amount === 'string' ? parseFloat(p.amount) : Number(p.amount),
-      due: isDate(p.due) ? p.due : null,
-      note: str(p.note),
-    }))
+    .map((p, i) => {
+      const { tags, share, memo, ...rest } = p;
+      const t = normalizeTags(tags);
+      const sh = typeof share === 'string' ? parseFloat(share) : share;
+      const m = str(memo).trim().slice(0, 200);
+      return {
+        ...rest,
+        id: str(p.id) || `p${i}-${str(p.date)}`,
+        date: str(p.date),
+        amount: typeof p.amount === 'string' ? parseFloat(p.amount) : Number(p.amount),
+        due: isDate(p.due) ? p.due : null,
+        note: str(p.note),
+        ...(t.length ? { tags: t } : {}),
+        ...(Number.isFinite(sh) && sh >= 0 && sh <= 100 ? { share: Math.round(sh * 100) / 100 } : {}),
+        ...(m ? { memo: m } : {}),
+      };
+    })
     .filter(p => isDate(p.date) && Number.isFinite(p.amount))
     .sort((a, b) => a.date.localeCompare(b.date));
 }

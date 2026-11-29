@@ -433,6 +433,13 @@ form.is-income .expense-only { display: none; }
 .chev { color: var(--muted); font-size: 22px; line-height: 1; }
 .manage-help { margin: 12px 4px 14px; }
 .label-row { gap: 8px; }
+/* Tag payments: a tick box per tag */
+.row.tag-pick { gap: 12px; cursor: pointer; }
+.tag-pick input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.row.tag-pick:has(input:disabled) { cursor: default; }
+.tag-pick .row-title, .tag-pick .row-sub { display: block; }
+.tag-edit .btn.small { flex: none; }
+.tx-payee .row-tags { margin-top: 3px; }
 .label-row .btn.small { flex: none; }
 .btn.small.danger { color: var(--neg); }
 
@@ -616,6 +623,13 @@ button.cat { display: block; }
 .tx-check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 2px 0 0; }
 .tx-date { white-space: nowrap; color: var(--muted); }
 .tx-name { display: block; font-weight: 500; }
+button.tx-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: inherit; text-align: left; cursor: pointer; }
+button.tx-name:hover { color: var(--accent); text-decoration: underline; }
+.tx-memo { display: block; font-size: 13px; max-width: 40ch; overflow-wrap: anywhere; }
+/* One payment's sheet */
+.pay-big { font-size: 34px; font-weight: 700; text-align: center; margin: 4px 0 16px; font-variant-numeric: tabular-nums; }
+.pay-fact { justify-content: space-between; min-height: 48px; }
+.pay-fact > span:last-child { text-align: right; overflow-wrap: anywhere; min-width: 0; }
 .tx-note { display: block; font-size: 12px; color: var(--muted); max-width: 34ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-acct { min-width: 9em; }
 .tx-group .link { text-align: left; font-size: 14px; padding: 0; }

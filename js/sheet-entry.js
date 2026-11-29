@@ -305,7 +305,8 @@ export function payRow(p, type = 'expense') {
     <input type="hidden" name="paydue" value="${esc(p.due || '')}">
     <input type="hidden" name="payid" value="${esc(p.id || '')}">
     <button type="button" class="icon-btn small" data-remove-payment aria-label="Remove payment">−</button>
-    ${p.note || p.id ? `<div class="pay-note"><span class="pay-note-text">${p.note ? esc(p.note) : ''}</span>${p.id && p.date ? `<button type="button" class="link small-link pay-move"
+    ${p.note || p.id ? `<div class="pay-note"><span class="pay-note-text">${p.memo ? `<strong>${esc(p.memo)}</strong> ` : ''}${p.note ? esc(p.note) : ''}${p.tags?.length
+      ? ` <span class="row-tags">${p.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</span>${p.id && p.date ? `<button type="button" class="link small-link pay-move"
       data-move-payment="${esc(p.id)}" aria-label="Move this payment to another payee group">Move…</button>` : ''}</div>` : ''}
   </div>`;
 }

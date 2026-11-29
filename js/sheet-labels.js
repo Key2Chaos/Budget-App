@@ -28,11 +28,11 @@ export function openManage(kind = manageKind) {
       </div>
       <p class="fine manage-help">Renaming to a name that already exists <strong>merges</strong> them.
         Deleting only removes the ${meta.noun} — the entries stay.</p>
-      ${items.length ? `<section class="card list">${items.map(({ name, n }) => `
+      ${items.length ? `<section class="card list">${items.map(({ name, n, pays }) => `
         <div class="row static label-row">
           <div class="row-main">
             <div class="row-title">${kind === 'tag' ? '#' : ''}${esc(name)}</div>
-            <div class="row-sub">${n} payee group${n === 1 ? '' : 's'}</div>
+            <div class="row-sub">${[n || !pays ? `${n} payee group${n === 1 ? '' : 's'}` : '', pays ? `${pays} payment${pays === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</div>
           </div>
           <button type="button" class="btn small" data-rename="${esc(name)}">Rename</button>
           <button type="button" class="btn small danger" data-remove="${esc(name)}">Delete</button>
@@ -57,15 +57,29 @@ export function openManage(kind = manageKind) {
   showSheet();
 }
 
-/** Replace (or with to === null, remove) a label on every entry that has it. Returns the count changed. */
+/** Swap a tag in a list for another (or with to === null, take it out). */
+const swapTag = (list, lf, to) => normalizeTags(list.map(t => (t.toLowerCase() === lf ? to : t)).filter(Boolean));
+const hasLabel = (list, lf) => list.some(l => l.toLowerCase() === lf);
+
+/**
+ * Replace (or with to === null, remove) a label on every entry that has it, and for tags, on every
+ * payment tagged with it on its own. Returns the count of entries changed.
+ */
 export async function changeLabel(kind, from, to) {
   const lf = from.toLowerCase();
   const now = new Date().toISOString();
   const changed = [];
   for (const e of state.entries) {
-    if (!labelsOf(kind, e).some(l => l.toLowerCase() === lf)) continue;
+    const onGroup = hasLabel(labelsOf(kind, e), lf);
+    const onPays = kind === 'tag' && (e.payments || []).some(p => hasLabel(p.tags || [], lf));
+    if (!onGroup && !onPays) continue;
     const ne = kind === 'tag'
-      ? { ...e, tags: normalizeTags(e.tags.map(t => (t.toLowerCase() === lf ? to : t)).filter(Boolean)) }
+      ? { ...e, tags: swapTag(e.tags || [], lf, to), payments: (e.payments || []).map(p => {
+        if (!hasLabel(p.tags || [], lf)) return p;
+        const { tags, ...rest } = p;
+        const next = swapTag(tags, lf, to);
+        return next.length ? { ...rest, tags: next } : rest;
+      }) }
       : { ...e, [LABELS[kind].field]: to || '' };
     ne.updatedAt = now;
     changed.push(ne);
@@ -93,24 +107,36 @@ export async function renameLabel(kind, from) {
 
 export async function removeLabel(kind, name) {
   const meta = LABELS[kind];
-  const n = labelCounts(kind).find(x => x.name === name)?.n || 0;
-  // What Undo puts back: the label on each group that had it, and the tag filter
+  const { n = 0, pays = 0 } = labelCounts(kind).find(x => x.name === name) || {};
+  // What Undo puts back: the label on each group that had it, the payments tagged with it, and the tag filter
   const lf = name.toLowerCase();
-  const had = state.entries.filter(e => labelsOf(kind, e).some(l => l.toLowerCase() === lf))
+  const had = state.entries.filter(e => hasLabel(labelsOf(kind, e), lf))
     .map(e => ({ id: e.id, value: kind === 'tag' ? e.tags : e[meta.field] }));
+  const hadPays = kind === 'tag' ? state.entries.flatMap(e => (e.payments || [])
+    .filter(p => hasLabel(p.tags || [], lf)).map(p => ({ id: e.id, payId: p.id, tags: p.tags }))) : [];
   const tagsBefore = state.tags;
   await changeLabel(kind, name, null);
   state.tags = state.tags.filter(t => t.toLowerCase() !== lf);
   openManage(kind);
-  toast(`${kind === 'tag' ? '#' : ''}${name} deleted · removed from ${n} payee group${n === 1 ? '' : 's'}`, { undo: async () => {
+  const where = [n || !pays ? `${n} payee group${n === 1 ? '' : 's'}` : '', pays ? `${pays} payment${pays === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+  toast(`${kind === 'tag' ? '#' : ''}${name} deleted · removed from ${where}`, { undo: async () => {
     const now = new Date().toISOString();
     const byId = new Map(state.entries.map(e => [e.id, e]));
-    const back = had.filter(h => byId.has(h.id)).map(h => {
+    // put the label back, keeping any other change made since
+    for (const h of had) {
       const e = byId.get(h.id);
-      // put the label back, keeping any other change made since
+      if (!e) continue;
       const value = kind === 'tag' ? normalizeTags([...(e.tags || []), ...h.value]) : h.value;
-      return { ...e, [kind === 'tag' ? 'tags' : meta.field]: value, updatedAt: now };
-    });
+      byId.set(e.id, { ...e, [kind === 'tag' ? 'tags' : meta.field]: value, updatedAt: now });
+    }
+    for (const h of hadPays) {
+      const e = byId.get(h.id);
+      if (!e) continue;
+      byId.set(e.id, { ...e, updatedAt: now, payments: (e.payments || []).map(p => (p.id === h.payId
+        ? { ...p, tags: normalizeTags([...(p.tags || []), ...h.tags]) } : p)) });
+    }
+    const touched = new Set([...had, ...hadPays].map(h => h.id));
+    const back = [...byId.values()].filter(e => touched.has(e.id));
     if (back.length) await db.putEntries(back);
     state.entries = await db.allEntries();
     state.tags = tagsBefore;

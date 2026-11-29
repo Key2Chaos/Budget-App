@@ -64,7 +64,11 @@ No backend, no account. All data lives on the device in IndexedDB.
     method. Tag filters apply here too.
   - On a computer, click a column heading to sort by it, and again to reverse it. On a phone,
     *Filters & sort* opens the same filters and a Sort menu.
-  - Tick payments (or *Select all*) and **Move to…** another payee group in one go. Groups the app
+  - **Click a payee** to open that payment: the date, account, method and the bank's text, plus
+    **your note** (shown in the table and found by search), **your share** of just this payment
+    (e.g. 50% of a dinner you split, or 0% of one you were paid back for; blank = the payee group's
+    share) and its own **tags**. *Save* has Undo.
+  - Tick payments (or *Select all*) and **Tag…** them, or **Move to…** another payee group in one go. Groups the app
     made that are left empty are removed, as with every move.
   - **By payee group** shows each group's total for the payments shown and, for whole months, what
     the Overview counts for it: the payments logged, plus the schedule for any days they don't
@@ -125,7 +129,8 @@ No backend, no account. All data lives on the device in IndexedDB.
 - **Manual payments** (cash, bank transfer): switch on *Manual payment*. They appear under **To
   pay** on the Overview with a **Mark paid** button. Missed ones show as overdue.
 - **Your share**: for split bills, set your % and only your part counts in totals. The full bill
-  is still stored.
+  is still stored. A single payment can have its own share (open it from Transactions), e.g. a
+  dinner you split this once in a group that's otherwise all yours.
 - **Notice period**: the Contracts warning counts down to the last day you can give notice, not the
   end date.
 - **Overview**: this month's income, spending and what's left over. Also a chart over 6M, 1Y, 2Y or
@@ -136,6 +141,13 @@ No backend, no account. All data lives on the device in IndexedDB.
   filter. Picking several shows entries with *all* of them. The filter applies to the Overview totals,
   chart, contracts and upcoming payments as well as the Entries list. The "Where it goes" breakdown
   can group by tag, and search matches `#tag`.
+  - **Tags on single payments**: tick payments on the Transactions tab and choose **Tag…** to add or
+    take off tags on just those payments, e.g. `#holiday` on one Kmart shop. A payment's tags are its
+    payee group's plus its own. Where the group doesn't have the tag, only the tagged payments count
+    for it: the tag filter, "Where it goes" by tag and tag budgets count what was paid, with no
+    forecast. The Payee groups tab still filters whole groups. Undo puts the tags back as they were;
+    *Manage labels* renames and deletes a tag on payments too; the spreadsheet export lists each
+    payment's tags.
 - **Month / Year / 12 mo switch**: see totals, "Where it goes", biggest changes and the Payee groups
   list per month or per year, two ways:
   - **Year**: at today's rates, everything running today × 12. What the coming year looks like.
@@ -267,7 +279,7 @@ Each label has one job:
 | **Category** | *What kind of spending is it?* | Exactly one per group, so the percentages add up to 100% | Title Case, broad (about 10–15 in total) | Housing, Subscriptions, Phone & Internet |
 | **Payment method** | *How does the money move?* | One per payment (imports guess it; the group's is the default) | Sentence case | BPAY, Direct debit, Card |
 | **Account** | *Which of my accounts?* | One per imported payment | Your name for it | Everyday card, Savings |
-| **Tags** | *Anything that cuts across categories* | Any number | lowercase, hyphenated | `shared`, `essential`, `tax-deductible`, `cancel-soon` |
+| **Tags** | *Anything that cuts across categories* | Any number, on a group or a single payment | lowercase, hyphenated | `shared`, `essential`, `tax-deductible`, `cancel-soon` |
 
 Quick test: if every entry needs exactly one answer, it's a category. If it's a yes or no, it's a tag.
 
@@ -408,6 +420,8 @@ ask for the history to be rewritten if you also want it gone from old commits.
 | `js/shortcuts.js` | Keyboard shortcuts, their `?` list, and dropping a file anywhere to import it |
 | `js/sheet-entry.js` | The entry sheet (Summary, Transactions, Accounts), save and delete |
 | `js/sheet-budgets.js`, `js/sheet-labels.js` | The Budgets and Manage labels sheets |
+| `js/sheet-paytags.js` | Tag… on Transactions: tags on single payments |
+| `js/sheet-payment.js` | One payment, opened from Transactions: your note, your share, its tags |
 | `js/importer.js` | Bank import screens: review, apply, undo (the pure logic is in `bank.js`) |
 | `js/model.js` | Your accounts and payees (format v5): pure functions, tested in `npm test` |
 | `js/picker.js` | The picker: choose a group (or payee), or type a name to create one |

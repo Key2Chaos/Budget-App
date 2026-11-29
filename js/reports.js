@@ -69,9 +69,19 @@ export function inBudget(e, budget) {
     : (e.category || '').toLowerCase() === label;
 }
 
-/** Spending against a monthly budget for calendar month (y, m0). */
+/**
+ * Spending against a monthly budget for calendar month (y, m0). A tag budget also counts payments
+ * tagged on their own, from groups without the tag (what was paid; no forecast).
+ */
 export function budgetStatus(entries, budget, y, m0) {
-  const spent = entries.filter(e => inBudget(e, budget)).reduce((s, e) => s + C.monthAmount(e, y, m0), 0);
+  let spent = 0;
+  for (const e of entries) {
+    if (inBudget(e, budget)) spent += C.monthAmount(e, y, m0);
+    else if (budget.kind === 'tag' && e.type === 'expense') {
+      const pays = (e.payments || []).filter(p => C.paymentHasTag(p, e, budget.label));
+      if (pays.length) spent += C.monthAmount(C.paymentsPart(e, pays), y, m0);
+    }
+  }
   const pct = budget.amount > 0 ? spent / budget.amount : 0;
   return { budget, spent, left: budget.amount - spent, pct, over: spent > budget.amount + 0.005, near: pct >= 0.9 };
 }
@@ -162,12 +172,12 @@ export function entriesRows(entries, today = C.todayISO()) {
 
 export function paymentsRows(entries, settings = {}) {
   const head = ['Date', 'Name', 'Type', 'Category', 'Amount (full bill)', 'Your share', 'For payment due', 'Note',
-    'Payee', 'Account', 'Payment method'];
+    'Payee', 'Account', 'Payment method', 'Tags', 'Your note'];
   const rows = [];
   for (const e of entries) for (const p of e.payments || []) {
     rows.push([p.date, e.name, e.type === 'income' ? 'Income' : 'Expense', e.category, p.amount,
-      p.amount * C.shareOf(e), p.due, p.note, p.payee ? M.keyTitle(settings, p.payee) : '',
-      p.account ? M.accountName(settings, p.account) : '', p.method || (p.source ? '' : e.method)]);
+      p.amount * C.payShareOf(p, e), p.due, p.note, p.payee ? M.keyTitle(settings, p.payee) : '',
+      p.account ? M.accountName(settings, p.account) : '', p.method || (p.source ? '' : e.method), C.paymentTags(p, e).join(' '), p.memo || '']);
   }
   rows.sort((a, b) => a[0].localeCompare(b[0]));
   return [head, ...rows];

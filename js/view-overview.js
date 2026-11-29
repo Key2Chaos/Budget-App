@@ -32,7 +32,7 @@ export function renderOverview() {
       <strong>Back up your data</strong><span>Your budget lives only on this device. Save a copy to iCloud Drive.</span></button>` : '';
 
   if (!entries.length) {
-    view.innerHTML = `${backupBanner}${tagBar()}<p class="empty-small">No payee groups have all of these tags.</p>`;
+    view.innerHTML = `${backupBanner}${tagBar()}<p class="empty-small">Nothing has all of these tags.</p>`;
     return;
   }
   const cur = C.monthTotals(entries, now.getFullYear(), now.getMonth());
@@ -95,14 +95,14 @@ export function renderOverview() {
 
   // Groups whose bank payments say something's changed: stopped coming, or on a schedule after all
   const checks = [
-    ...entries.filter(e => C.looksStopped(e, today)).map(e => ({ e, stopped: C.stoppedAfter(e, today) })),
-    ...entries.map(e => ({ e, schedule: Bank.suggestSchedule(e, today) })).filter(x => x.schedule),
+    ...entries.filter(e => !e.partOf && C.looksStopped(e, today)).map(e => ({ e, stopped: C.stoppedAfter(e, today) })),
+    ...entries.filter(e => !e.partOf).map(e => ({ e, schedule: Bank.suggestSchedule(e, today) })).filter(x => x.schedule),
   ];
 
   // Upcoming automatic payments (next 14 days) — manual ones are in "To pay" above
   const horizon = C.addDaysISO(today, 14);
   const upcoming = entries
-    .filter(e => !e.manual)
+    .filter(e => !e.manual && !e.partOf)
     .map(e => ({ e, due: C.nextDue(e, today) }))
     .filter(x => x.due && x.due <= horizon)
     .sort((a, b) => a.due.localeCompare(b.due))
@@ -127,15 +127,29 @@ export function renderOverview() {
   const byGroup = state.breakdown === 'group';
   const cats = {};
   const groupIds = {}; // breakdown by payee group: name → the group's id, to open its transactions
+  // month: what this calendar month costs (incl. one-offs); year: 12 × today's monthly rate;
+  // last 12 months: what each of those months came to
+  const amountOf = e => (yearly ? 12 * R.monthlyAt(e, today) : lastYear ? R.lastYearAmount(e, now) : C.monthAmount(e, now.getFullYear(), now.getMonth()));
+  const add = (k, v) => { if (v > 0.005) cats[k] = (cats[k] || 0) + v; };
   for (const e of entries) {
     if (e.type !== 'expense') continue;
-    // month: what this calendar month costs (incl. one-offs); year: 12 × today's monthly rate;
-    // last 12 months: what each of those months came to
-    const v = yearly ? 12 * R.monthlyAt(e, today) : lastYear ? R.lastYearAmount(e, now) : C.monthAmount(e, now.getFullYear(), now.getMonth());
-    if (v <= 0) continue;
-    const keys = byTag ? (e.tags?.length ? e.tags.map(t => '#' + t) : ['Untagged']) : byGroup ? [e.name] : [e.category || 'Other'];
-    for (const k of keys) cats[k] = (cats[k] || 0) + v;
-    if (byGroup) groupIds[e.name] ||= e.id;
+    const v = amountOf(e);
+    if (!byTag) {
+      if (v <= 0) continue;
+      const k = byGroup ? e.name : e.category || 'Other';
+      add(k, v);
+      if (byGroup) groupIds[e.name] ||= e.id;
+      continue;
+    }
+    // By tag: the group's tags get all of it; a payment's own tags get just that payment
+    for (const t of e.tags || []) add('#' + t, v);
+    const own = new Map(); // tag → its payments
+    for (const p of e.payments || []) for (const t of C.ownTags(p, e)) own.set(t, [...(own.get(t) || []), p]);
+    for (const [t, pays] of own) add('#' + t, amountOf(C.paymentsPart(e, pays)));
+    if (!e.tags?.length) {
+      const tagged = (e.payments || []).filter(p => C.ownTags(p, e).length);
+      add('Untagged', v - (tagged.length ? amountOf(C.paymentsPart(e, tagged)) : 0));
+    }
   }
   const allCats = Object.entries(cats).sort((a, b) => b[1] - a[1]);
   // By group there can be dozens: the biggest 12, and the rest together
@@ -150,7 +164,7 @@ export function renderOverview() {
   const drill = ({ kind, value, label, amount, period = drillPeriod, type = 'all', note = drillNote }) =>
     `data-action="drill" data-kind="${kind}" data-value="${esc(value)}" data-period="${period}" data-type="${type}"
       data-label="${esc(label)}" data-amount="${amount ?? ''}" data-note="${esc(note)}" title="See these payments"`;
-  const filterNote = state.tags.length ? `<p class="fine">Showing only payee groups tagged ${state.tags.map(t => '#' + esc(t)).join(' + ')}.</p>` : '';
+  const filterNote = state.tags.length ? `<p class="fine">Showing only payee groups and payments tagged ${state.tags.map(t => '#' + esc(t)).join(' + ')}.</p>` : '';
 
   view.innerHTML = `
     ${backupBanner}
@@ -327,7 +341,7 @@ export function renderOverview() {
           <button data-action="breakdown" data-by="group" class="${byGroup ? 'on' : ''}">Payee group</button>
           <button data-action="breakdown" data-by="tag" class="${byTag ? 'on' : ''}">Tag</button>
         </div></div>
-      <p class="fine">${yearly ? 'Per year at today’s rates' : lastYear ? esc(lastYearLabel) : 'This month'}${byTag ? ' · a payee group with several tags counts towards each' : ''}</p>
+      <p class="fine">${yearly ? 'Per year at today’s rates' : lastYear ? esc(lastYearLabel) : 'This month'}${byTag ? ' · something with several tags counts towards each' : ''}</p>
       <div class="cats">${catList.map(([name, v]) => {
         // "Untagged" and "12 other payee groups" are made up of several things, so they don't open
         const target = byTag ? (name.startsWith('#') ? { kind: 'tag', value: name.slice(1) } : null)

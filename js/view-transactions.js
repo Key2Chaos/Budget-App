@@ -9,6 +9,8 @@ import { accountOfPayment, openSheet } from './sheet-entry.js';
 import { pickGroup } from './picker.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
 import { movePayments, removeEmptyGroups, removedNote, snapshot, restore } from './groups.js';
+import { openPaymentTags } from './sheet-paytags.js';
+import { openPayment } from './sheet-payment.js';
 import { render, reload } from './render.js'; // a cycle, but only used once everything has loaded
 
 /** How many rows to draw before "Show more" (thousands of imported payments are fine to filter, slow to draw). */
@@ -74,14 +76,15 @@ function accountLabel(p, e) {
 /** Every payment, with what the table shows: [{ key, p, e, date, payee, group, category, account, method, amount, mine }]. */
 export function allRows(entries = tagFiltered()) {
   const out = [];
-  for (const e of entries) for (const p of e.payments || []) {
+  for (const part of entries) for (const p of part.payments || []) {
+    const e = part.partOf || part; // the tag filter may hand over part of a group: rows are about the group
     const amount = sign(e) * p.amount; // as the bank saw it: money out is −, a refund is +
     out.push({
       key: `${e.id}|${p.id}`, p, e, date: p.date,
       payee: p.payee ? M.keyTitle(state.settings, p.payee) : '',
       group: e.name, category: categoryOf(e), account: accountLabel(p, e),
       method: p.method || (p.source ? '' : e.method || ''),
-      amount, mine: amount * C.shareOf(e),
+      amount, mine: amount * C.payShareOf(p, e), tags: C.ownTags(p, e),
     });
   }
   return out;
@@ -102,7 +105,7 @@ export function filterRows(rows, tx, range) {
     && (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)
     && (!tx.account || r.account === tx.account)
     && (!tx.method || lc(r.method) === lc(tx.method))
-    && (!q || [r.payee, r.group, r.category, r.account, r.method, r.p.note, Math.abs(r.amount).toFixed(2)].some(f => lc(f).includes(q))));
+    && (!q || [r.payee, r.group, r.category, r.account, r.method, r.p.note, Math.abs(r.amount).toFixed(2), r.p.memo, ...C.paymentTags(r.p, r.e).map(t => '#' + t)].some(f => lc(f).includes(q))));
   const k = tx.sort, d = tx.dir;
   const cmp = k === 'amount' ? (a, b) => a.amount - b.amount
     : k === 'date' ? (a, b) => a.date.localeCompare(b.date)
@@ -126,7 +129,7 @@ export function groupBreakdown(entries, rows, tx, range, countable) {
     for (const e of entries.filter(x => groupMatches(tx, x))) {
       const v = range.months.reduce((s, { y, m }) => s + C.monthAmount(e, y, m), 0);
       if (Math.abs(v) < 0.005 && !by.has(e.id)) continue;
-      const g = by.get(e.id) || { e, logged: 0, count: 0, counted: null };
+      const g = by.get(e.id) || { e: e.partOf || e, logged: 0, count: 0, counted: null };
       g.counted = sign(e) * v;
       by.set(e.id, g);
     }
@@ -153,7 +156,7 @@ export function renderTransactions() {
 
   const out = rows.filter(r => r.mine < 0).reduce((s, r) => s - r.mine, 0);
   const inn = rows.filter(r => r.mine > 0).reduce((s, r) => s + r.mine, 0);
-  const shared = rows.some(r => C.shareOf(r.e) < 1);
+  const shared = rows.some(r => C.payShareOf(r.p, r.e) < 1);
   const sel = rows.filter(r => tx.sel.has(r.key));
   const selTotal = sel.reduce((s, r) => s + r.mine, 0);
   const filtersOn = tx.q || tx.period !== 'all' || tx.type !== 'all' || tx.category || tx.group || tx.account || tx.method;
@@ -166,11 +169,13 @@ export function renderTransactions() {
       <button type="button" data-action="tx-sort" data-key="${k}">${label}<span class="sort-ind" aria-hidden="true">${on ? (tx.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`;
   };
   const row = r => {
-    const s = C.shareOf(r.e) < 1;
+    const s = C.payShareOf(r.p, r.e) < 1;
     return `<tr class="${tx.sel.has(r.key) ? 'sel' : ''}">
       <td class="tx-check"><input type="checkbox" data-sel="${esc(r.key)}" ${tx.sel.has(r.key) ? 'checked' : ''} aria-label="Select ${esc(r.payee || r.group)} on ${esc(fmtDate(r.date))}"></td>
       <td class="tx-date">${esc(fmtDate(r.date))}</td>
-      <td class="tx-payee"><span class="tx-name">${esc(r.payee || r.group)}</span>${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}</td>
+      <td class="tx-payee"><button type="button" class="tx-name" data-action="tx-pay" data-key="${esc(r.key)}" title="See this payment">${esc(r.payee || r.group)}</button>${r.p.memo
+        ? `<span class="tx-memo">${esc(r.p.memo)}</span>` : ''}${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length
+        ? `<span class="row-tags">${r.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
       <td class="tx-group"><button type="button" class="link small-link" data-action="tx-open" data-id="${esc(r.e.id)}" title="Open ${esc(r.group)}">${esc(r.group)}</button></td>
       <td class="tx-cat">${esc(r.category)}</td>
       <td class="tx-acct">${esc(r.account)}</td>
@@ -211,7 +216,7 @@ export function renderTransactions() {
         ${[['all', 'All'], ['expense', 'Money out'], ['income', 'Money in']].map(([v, l]) =>
           `<button data-action="tx-type" data-type="${v}" class="${tx.type === v ? 'on' : ''}">${l}</button>`).join('')}
       </div>
-      <input type="search" id="txSearch" placeholder="Search payees, notes, amounts" value="${esc(tx.q)}" autocomplete="off">
+      <input type="search" id="txSearch" placeholder="Search payees, notes, amounts, #tags" value="${esc(tx.q)}" autocomplete="off">
       <button type="button" class="btn small tx-filter-btn" data-action="tx-filters" aria-expanded="${tx.showFilters ? 'true' : 'false'}">Filters &amp; sort${onCount ? ` · ${onCount} on` : ''}</button>
       <div class="tx-filters ${tx.showFilters ? 'open' : ''}">
         <label><span>Period</span><select data-tx="period">${PERIODS.map(([v, l]) => `<option value="${v}" ${tx.period === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -242,6 +247,7 @@ export function renderTransactions() {
         ${sel.length ? `<div class="tx-bulk" role="region" aria-label="Selected payments">
           <span><strong>${sel.length}</strong> selected · <span class="${cls(selTotal)}">${signedMoney(selTotal)}</span></span>
           <button type="button" class="btn small" data-action="tx-move">Move to…</button>
+          <button type="button" class="btn small" data-action="tx-tag">Tag…</button>
           <button type="button" class="link small-link" data-action="tx-select-none">Clear selection</button>
         </div>` : ''}
         ${rows.length ? `<section class="card tx-card"><table class="tx-table">
@@ -285,6 +291,8 @@ export const txActions = {
   'tx-select-none': () => { state.tx.sel.clear(); renderTransactions(); },
   'tx-back': () => { state.tab = state.tx.origin?.back || 'overview'; state.tx.origin = null; window.scrollTo(0, 0); render(); },
   'tx-move': () => moveSelected(),
+  'tx-tag': () => tagSelected(),
+  'tx-pay': t => { const r = allRows().find(x => x.key === t.dataset.key); if (r) openPayment(r.p, r.e); },
 };
 
 export function txInput(ev) {
@@ -356,6 +364,12 @@ async function moveSelected() {
     await reload();
     toast(`Moved ${n} back`);
   } });
+}
+
+/** Add or take off tags on the selected payments (their own: a payee group's tags stay on the group). */
+function tagSelected() {
+  const rows = shownRows().filter(r => state.tx.sel.has(r.key));
+  if (rows.length) openPaymentTags(rows.map(r => ({ p: r.p, e: r.e })));
 }
 
 // ---------- Drill down from the Overview ----------
