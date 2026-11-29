@@ -20,7 +20,6 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 | # | Item | Size | Why |
 |---|------|------|-----|
 | D2 | **Open a payee group in a side panel** instead of a pop-up, with ↑/↓ to step through the list | M | Click from one group to the next without closing anything |
-| D6 | **Chart details on hover**, not only on click | S | |
 | D7 | **Edit in place** in the tables: category, amount, tags | M | Fewer trips into the edit sheet |
 
 ## Soon
@@ -86,6 +85,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 | 2026-11-22 | Design for accounts, payees and groups agreed ([docs/DESIGN.md](docs/DESIGN.md)). `js/app.js` split into one file per screen (no change in behaviour) |
 | 2026-11-22 | Bank import: every unmatched payee gets an entry of its own (no more Everyday spending by default); very similar payees share one; transfers are taken out of those entries too. Payment log: signed amounts with ±, credits in green, "Received" / "Paid back" on income |
 | 2026-11-26 | Smarter schedules: stricter recurring detection (3+ payments, refunds and stopped ones left out); Variable estimates over 12 months, only after 3 payments, and *Don't forecast* for projects; Overview "Check these groups" for bills that stopped and Variable groups paid on a schedule; Settings → Tidy up groups (merge duplicates, suggested categories, new *Eating out* category). Bank import: you name or choose each statement's account unless it's recognised; DD/BPAYN methods; better shop names; import notes follow the group's payee |
+| 2026-11-29 | **Chart details on hover**: point at a month on the Overview or a payee group's chart to see its figures |
 | 2026-11-28 | **Keyboard shortcuts** (`?` lists them), **Undo** after deleting a payee group, and **drop a file anywhere** to import a statement or backup |
 | 2026-11-27 | **Accounts page** on a computer: type, balance, money out and in this month, payments, and a click through to its payments on Transactions |
 | 2026-11-27 | **Payees page** on a computer: a sortable table with several payees put in a payee group, ignored or marked as transfers at once |

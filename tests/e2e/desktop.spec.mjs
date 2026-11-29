@@ -368,3 +368,40 @@ test('a bank statement dropped anywhere is imported', async ({ page }) => {
   await dropFiles(page, [{ name: 'card.csv', type: 'text/csv', text: csv }, { name: 'b.json', type: 'application/json', text: '{}' }]);
   await expect.poll(() => page.dialogs.at(-1)).toContain('not both at once');
 });
+
+test('the chart shows a month’s figures under the mouse, before any click', async ({ page }) => {
+  await openWithSample(page);
+  const svg = page.locator('.ov-main .chart-svg');
+  const r = await box(svg);
+  const before = await page.locator('#readout .ro-month').textContent();
+  await page.mouse.move(r.x + r.width * 0.3, r.y + r.height / 2);
+  const tip = page.locator('.ov-main .c-tip');
+  await expect(tip).toHaveClass(/show/);
+  await expect(tip).toContainText('Income');
+  await expect(tip).toContainText('Expenses');
+  await expect(tip).toContainText('Net');
+  await expect(page.locator('.ov-main .c-hv')).toHaveAttribute('visibility', 'visible');
+  await expect(page.locator('#readout .ro-month')).toHaveText(before); // hovering doesn't move the pinned month
+  if (process.env.E2E_SHOTS) await page.locator('.ov-main .chart').screenshot({ path: 'test-results/desktop-chart-hover.png' });
+  // the forecast end says so, and the tip flips to the left of the line
+  await page.mouse.move(r.x + r.width * 0.97, r.y + r.height / 2);
+  await expect(tip).toContainText('forecast');
+  const t = await box(tip);
+  expect(t.x + t.width).toBeLessThan(r.x + r.width * 0.97);
+  // a click pins that month below, as before
+  await page.mouse.down(); await page.mouse.up();
+  await expect(page.locator('#readout .ro-month')).toContainText('(forecast)');
+  await page.mouse.move(r.x + r.width / 2, r.y - 40); // off the chart
+  await expect(tip).not.toHaveClass(/show/);
+  await expect(page.locator('.ov-main .c-hv')).toHaveAttribute('visibility', 'hidden');
+
+  // a payee group's chart does the same, with its one line
+  await tab(page, 'entries');
+  await page.locator('.g-table tbody tr', { hasText: 'Spotify' }).click();
+  const g = page.locator('#sheet .chart-svg');
+  await expect(g).toBeVisible();
+  const gr = await box(g);
+  await page.mouse.move(gr.x + gr.width * 0.4, gr.y + gr.height / 2);
+  await expect(page.locator('#sheet .c-tip')).toContainText('Expenses');
+  await expect(page.locator('#sheet .c-tip')).not.toContainText('Net');
+});
