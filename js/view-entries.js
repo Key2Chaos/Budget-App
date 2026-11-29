@@ -2,7 +2,7 @@
 // table you can sort on a computer.
 import * as C from './calc.js';
 import * as R from './reports.js';
-import { state, esc, money, signed, fmtDate, tagFiltered, tagBar, view, sectionize, wideScreen, panelOpen, sheet } from './core.js';
+import { state, esc, money, signed, fmtDate, groupsTagged, tagBar, view, sectionize, wideScreen, panelOpen, sheet } from './core.js';
 
 /** How the computer's table is sorted: a column key, and 1 (A–Z, earliest first) or −1. */
 state.groupSort = { key: 'per', dir: -1 };
@@ -15,7 +15,7 @@ export function renderEntries() {
   const per = lastYear ? ' over the last 12 months' : yearly ? '/yr' : '/mo';
   const k = yearly ? 12 : 1;
   const q = state.search.trim().toLowerCase();
-  const list = tagFiltered()
+  const list = groupsTagged()
     .filter(e => state.filter === 'all' || e.type === state.filter)
     .filter(e => !q || [e.name, e.category, e.method, e.notes, ...(e.tags || []).map(t => '#' + t)]
       .some(f => (f || '').toLowerCase().includes(q)));

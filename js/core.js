@@ -38,15 +38,22 @@ export const LABELS = {
 };
 export const labelsOf = (kind, e) => (kind === 'tag' ? e.tags || [] : e[kind] ? [e[kind]] : []);
 
-/** Labels in use, with entry counts, most-used first. Matching ignores capitals. */
+/**
+ * Labels in use, most-used first: { name, n (payee groups), pays (tags only: payments tagged on
+ * their own) }. Matching ignores capitals.
+ */
 export function labelCounts(kind) {
   const m = new Map();
-  for (const e of state.entries) for (const l of labelsOf(kind, e)) {
+  const count = (l, f) => {
     const k = l.toLowerCase();
-    const cur = m.get(k) || { name: l, n: 0 };
-    cur.n++; m.set(k, cur);
+    const cur = m.get(k) || { name: l, n: 0, pays: 0 };
+    cur[f]++; m.set(k, cur);
+  };
+  for (const e of state.entries) {
+    for (const l of labelsOf(kind, e)) count(l, 'n');
+    if (kind === 'tag') for (const p of e.payments || []) for (const t of C.ownTags(p, e)) count(t, 'pays');
   }
-  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  return [...m.values()].sort((a, b) => b.n + b.pays - a.n - a.pays || a.name.localeCompare(b.name));
 }
 
 /** Unique (ignoring capitals) list, first spelling wins. */
@@ -157,19 +164,21 @@ export function toast(msg, { undo } = {}) {
 // ---------- Tags ----------
 export const hasTag = (e, t) => (e.tags || []).some(x => x.toLowerCase() === t.toLowerCase());
 
-/** All tags in use, most-used first. */
-export function allTags() {
-  const counts = new Map();
-  for (const e of state.entries) for (const t of e.tags || []) {
-    const k = t.toLowerCase();
-    const cur = counts.get(k) || { name: t, n: 0 };
-    cur.n++; counts.set(k, cur);
-  }
-  return [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map(x => x.name);
-}
+/** All tags in use (on payee groups or single payments), most-used first. */
+export const allTags = () => labelCounts('tag').map(x => x.name);
 
-/** Entries passing the active tag filter. */
-export const tagFiltered = () => state.entries.filter(e => state.tags.every(t => hasTag(e, t)));
+/**
+ * What the active tag filter lets through: payee groups with all the tags, and from the others, the
+ * payments that have them (counting the group's tags too), as a part of the group (C.paymentsPart).
+ */
+export const tagFiltered = () => (state.tags.length ? state.entries.flatMap(e => {
+  if (state.tags.every(t => hasTag(e, t))) return [e];
+  const pays = (e.payments || []).filter(p => state.tags.every(t => C.paymentHasTag(p, e, t)));
+  return pays.length ? [C.paymentsPart(e, pays)] : [];
+}) : state.entries);
+
+/** Payee groups with all the tags in the filter, whole groups only (the Payee groups tab). */
+export const groupsTagged = () => state.entries.filter(e => state.tags.every(t => hasTag(e, t)));
 
 export function tagBar() {
   const tags = allTags();

@@ -433,6 +433,13 @@ form.is-income .expense-only { display: none; }
 .chev { color: var(--muted); font-size: 22px; line-height: 1; }
 .manage-help { margin: 12px 4px 14px; }
 .label-row { gap: 8px; }
+/* Tag payments: a tick box per tag */
+.row.tag-pick { gap: 12px; cursor: pointer; }
+.tag-pick input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.row.tag-pick:has(input:disabled) { cursor: default; }
+.tag-pick .row-title, .tag-pick .row-sub { display: block; }
+.tag-edit .btn.small { flex: none; }
+.tx-payee .row-tags { margin-top: 3px; }
 .label-row .btn.small { flex: none; }
 .btn.small.danger { color: var(--neg); }
 

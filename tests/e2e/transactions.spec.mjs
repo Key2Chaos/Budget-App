@@ -86,6 +86,58 @@ test('select several payments and move them to another payee group', async ({ pa
   await expect(page.locator('.tx-bulk')).toContainText('3 selected');
 });
 
+test('tag single payments: they show, filter and count on the Overview; untag, Undo, and delete the tag', async ({ page }) => {
+  await withCardStatement(page);
+  await page.locator('#txSearch').fill('disney');
+  await expect(rows(page)).toHaveCount(3);
+  await rows(page).first().locator('[data-sel]').check(); // newest: 3 Nov
+  await page.locator('.tx-bulk').getByRole('button', { name: 'Tag…' }).click();
+  await expect(page.locator('#payTags h2')).toHaveText('Tag 1 payment');
+  await page.locator('#payTagNew').fill('Holiday');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#payTags [data-tag=holiday]')).toBeChecked();
+  await page.locator('#payTags [type=submit]').click();
+  await expect(page.locator('#toast')).toContainText('#holiday on 1 payment');
+  await expect(rows(page).first().locator('.row-tags')).toHaveText('#holiday');
+  await expect(rows(page).nth(1).locator('.row-tags')).toHaveCount(0);
+
+  // search finds it by its tag, and the tag filter shows just it (not the rest of its payee group)
+  await page.locator('#txSearch').fill('#holiday');
+  await expect(rows(page)).toHaveCount(1);
+  await page.locator('#txSearch').fill('');
+  await page.locator('.tagbar .chip[data-tag=holiday]').click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).locator('.tx-group')).toHaveText('Disney Plus');
+
+  // the Overview counts that payment for #holiday, and only it
+  await tab(page, 'overview');
+  await expect(page.getByText('Showing only payee groups and payments tagged #holiday')).toBeVisible();
+  await page.locator('[data-action=tags-clear]').first().click();
+  await page.locator('[data-action=breakdown][data-by=tag]').click();
+  await expect(card(page, 'Where it goes').locator('.cat', { hasText: '#holiday' })).toContainText('$13.99');
+
+  // take it off again, then Undo puts it back
+  await tab(page, 'txns');
+  await page.locator('#txSearch').fill('#holiday');
+  await rows(page).first().locator('[data-sel]').check();
+  await page.locator('.tx-bulk').getByRole('button', { name: 'Tag…' }).click();
+  await page.locator('#payTags [data-tag=holiday]').uncheck();
+  await page.locator('#payTags [type=submit]').click();
+  await expect(page.locator('#toast')).toContainText('#holiday off 1 payment');
+  await expect(rows(page)).toHaveCount(0);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#toast')).toContainText('Tags put back as they were');
+  await expect(rows(page)).toHaveCount(1);
+
+  // Manage labels counts it, and deleting the tag takes it off the payment
+  await tab(page, 'settings');
+  await page.locator('[data-action=manage-labels]').click();
+  await page.locator('#manage [data-kind=tag]').click();
+  await expect(page.locator('#manage .label-row', { hasText: '#holiday' })).toContainText('1 payment');
+  await page.locator('#manage [data-remove="holiday"]').click();
+  await expect(page.locator('#toast')).toContainText('#holiday deleted · removed from 1 payment');
+});
+
 test('Where it goes opens the payments behind a figure, with how the Overview counts it', async ({ page }) => {
   await withCardStatement(page);
   await tab(page, 'overview');

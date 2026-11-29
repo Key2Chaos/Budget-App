@@ -69,6 +69,24 @@ export const shareOf = e => (Number.isFinite(e.share) && e.share > 0 && e.share 
 const byDate = (a, b) => a.date.localeCompare(b.date);
 export const paymentsOf = e => [...(e.payments || [])].sort(byDate);
 
+// ---------- Tags on single payments ----------
+const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
+/** A payment's tags: its payee group's, then any of its own. */
+export const paymentTags = (p, e) => [...(e.tags || []), ...(p.tags || []).filter(t => !(e.tags || []).some(x => sameTag(x, t)))];
+export const paymentHasTag = (p, e, t) => paymentTags(p, e).some(x => sameTag(x, t));
+/** Tags a payment has that its payee group doesn't. */
+export const ownTags = (p, e) => (p.tags || []).filter(t => !(e.tags || []).some(x => sameTag(x, t)));
+
+/**
+ * Part of a payee group: just some of its payments (e.g. the ones tagged #holiday when the group
+ * isn't), counted as one-offs — what was paid, with no schedule or forecast. `partOf` is the group.
+ */
+export const paymentsPart = (e, pays) => ({
+  ...e, frequency: 'once', prices: [{ from: e.startDate, amount: 0, frequency: 'once' }],
+  startDate: pays.reduce((d, p) => (p.date < d ? p.date : d), pays[0]?.date || e.startDate),
+  contractEnd: null, endDate: null, endsAtExpiry: false, noticeDays: null, manual: false, payments: pays, partOf: e.partOf || e,
+});
+
 /**
  * Expected amount per payment on a date (full bill, before your share).
  * Fixed bills: the planned amount. "Amount varies" bills: the average of the last 3 payments
