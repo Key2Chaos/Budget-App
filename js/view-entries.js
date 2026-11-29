@@ -2,6 +2,7 @@
 // table you can sort on a computer.
 import * as C from './calc.js';
 import * as R from './reports.js';
+import { amountEditable } from './cell-edit.js';
 import { state, esc, money, signed, fmtDate, groupsTagged, tagBar, view, sectionize, wideScreen, panelOpen, sheet } from './core.js';
 
 /** How the computer's table is sorted: a column key, and 1 (A–Z, earliest first) or −1. */
@@ -124,13 +125,18 @@ function groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals })
   };
   const none = '<span class="muted">—</span>';
   const openId = panelOpen() ? sheet.dataset.entry : null; // shown in the side panel
+  const cell = (r, field, html, label) => `<button type="button" class="cell-edit" data-action="cell-edit" data-field="${field}"
+      data-id="${r.e.id}" title="${label}">${html}</button>`;
   const tr = r => `<tr class="${r.ended ? 'ended' : ''}${r.e.id === openId ? ' open' : ''}" data-action="edit" data-id="${r.e.id}">
       <td class="g-name"><button type="button" class="g-open" data-action="edit" data-id="${r.e.id}">${esc(r.e.name)}</button>
-        ${r.e.tags?.length ? `<span class="row-tags">${r.e.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
-      <td class="g-cat">${esc(r.e.category || '')}</td>
+        ${cell(r, 'tags', r.e.tags?.length ? `<span class="row-tags">${r.e.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>`
+          : '<span class="cell-add">+ tag</span>', 'Change tags')}</td>
+      <td class="g-cat">${cell(r, 'category', r.e.category ? esc(r.e.category) : '<span class="cell-add">+ category</span>', 'Change category')}</td>
       <td class="g-sched">${esc(r.schedule)}${r.e.manual && !r.ended ? '<small>paid by hand</small>' : ''}</td>
       <td class="g-next">${r.next ? esc(fmtDate(r.next)) : none}</td>
-      <td class="g-amt ${r.inc ? 'pos' : 'neg'}">${signed(r.e, r.full)}${r.e.share < 100 ? `<small>your ${r.e.share}%</small>` : ''}</td>
+      <td class="g-amt ${r.inc ? 'pos' : 'neg'}">${amountEditable(r.e, today)
+        ? cell(r, 'amount', signed(r.e, r.full), r.e.share < 100 ? 'Change amount (the full bill)' : 'Change amount')
+        : signed(r.e, r.full)}${r.e.share < 100 ? `<small>your ${r.e.share}%</small>` : ''}</td>
       <td class="g-per ${r.inc ? 'pos' : 'neg'}">${r.perVal > 0.004
         ? `${r.inc ? '+' : '−'}${C.isIrregular(r.e, today) && !lastYear ? '≈' : ''}${money(r.perVal)}` : none}</td>
       <td class="g-last">${r.last ? `${esc(fmtDate(r.last.date))}<small>${money(Math.abs(r.last.amount))}</small>` : none}</td>
