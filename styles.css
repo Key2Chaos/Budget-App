@@ -362,6 +362,7 @@ form.is-income .expense-only { display: none; }
 .pay-item { gap: 10px; }
 .row-main.plain { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .pay-item .btn.small { flex: none; }
+.pay-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .check-item { gap: 10px; flex-wrap: wrap; }
 .check-item .row-main { flex: 1 1 12em; }
 .check-btns { display: flex; gap: 6px; flex: none; margin-left: auto; }

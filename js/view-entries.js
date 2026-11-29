@@ -34,7 +34,7 @@ export function renderEntries() {
     const once = e.frequency === 'once';
     const full = once ? (e.payments?.length ? e.payments.reduce((s, p) => s + C.countedAmount(p, e), 0) : C.priceOn(e, e.startDate))
                       : C.estimateOn(e, today);
-    const due = C.nextDue(e, today);
+    const due = C.nextPaymentDue(e, today);
     const last = C.paymentsOf(e).at(-1);
     const sub = [
       e.category,
@@ -100,7 +100,7 @@ function groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals })
     const full = (once ? (e.payments?.length ? e.payments.reduce((s, p) => s + C.countedAmount(p, e), 0) : C.priceOn(e, e.startDate))
                        : C.estimateOn(e, today)) * C.shareOf(e);
     const schedule = once ? 'One-off' : ended ? `Ended ${fmtDate(C.stopDate(e))}` : C.FREQ[C.freqOn(e, today)].label;
-    const next = once ? (e.startDate >= today ? e.startDate : '') : ended ? '' : C.nextDue(e, today) || '';
+    const next = once ? (e.startDate >= today ? e.startDate : '') : ended ? '' : C.nextPaymentDue(e, today) || '';
     // a month (or a year, or the last 12 months) of it, as on the Overview; nothing for one-offs and ended ones
     const perVal = lastYear ? R.lastYearAmount(e, now) : once || ended ? 0 : perMonth(e) * k;
     const last = C.paymentsOf(e).at(-1) || null;

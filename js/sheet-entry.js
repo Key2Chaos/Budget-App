@@ -174,8 +174,9 @@ export function summaryCard(entry) {
   const lastYear = pays.filter(p => p.date > yearAgo && p.date <= today).reduce((n, p) => n + p.amount, 0);
   const last = pays.reduce((d, p) => (p.date > d ? p.date : d), '');
   const monthly = C.isEnded(entry) ? 0 : C.monthlyEquivalent(entry);
-  const next = C.isIrregular(entry) || C.isEnded(entry) ? null : C.nextDue(entry);
+  const next = C.isIrregular(entry) || C.isEnded(entry) ? null : C.nextPaymentDue(entry);
   const accounts = new Set(pays.map(p => accountOfPayment(p, entry)).filter(Boolean));
+  const skipped = C.skipsOf(entry).filter(d => d >= C.addDaysISO(today, -60)); // recent and coming up
   const stat = (label, value) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-value">${value}</div></div>`;
   return `<section class="card pad sum-card">
     <div class="stat-grid">
@@ -186,11 +187,37 @@ export function summaryCard(entry) {
     </div>
     ${breakdownLine('Paid by', pays, p => p.method || (p.source ? '' : entry.method) || 'Not recorded')}
     ${accounts.size ? breakdownLine('From', pays, p => { const a = accountOfPayment(p, entry); return !a ? 'By hand' : a === 'unknown' ? 'Imported' : accountName(a); }) : ''}
-    ${pays.length || accounts.size ? `<div class="sum-links">
+    ${skipped.length ? `<div class="sum-break"><span class="muted">Skipped</span> ${skipped.map(d =>
+      `<button type="button" class="chip tiny" data-unskip="${d}" aria-label="Don’t skip ${esc(fmtDate(d))}">${esc(fmtDate(d))} <span aria-hidden="true">×</span></button>`).join(' ')}</div>` : ''}
+    ${pays.length || accounts.size || next ? `<div class="sum-links">
       ${pays.length ? `<button type="button" class="link" data-page="transactions">See ${pays.length} transaction${pays.length === 1 ? '' : 's'} ›</button>` : ''}
       ${accounts.size ? `<button type="button" class="link" data-page="accounts">${accounts.size} account${accounts.size === 1 ? '' : 's'} ›</button>` : ''}
+      ${next ? `<button type="button" class="link" data-skip="${next}">Skip the ${esc(fmtDate(next))} payment</button>` : ''}
     </div>` : ''}
   </section>`;
+}
+
+/**
+ * Skip one due date of a payee group (on = true), e.g. a payment holiday, or take the skip back.
+ * Saved at once, with Undo; `after` runs once the app has reloaded (each time, Undo too).
+ */
+export async function setSkip(id, due, on, after = () => {}) {
+  const change = async skip => {
+    const e = state.entries.find(x => x.id === id);
+    if (!e) return null;
+    const skips = skip ? [...(e.skips || []), due] : (e.skips || []).filter(d => d !== due);
+    await db.putEntry(normalizeEntry({ ...e, skips, updatedAt: new Date().toISOString() }));
+    await reload();
+    after();
+    return e;
+  };
+  const e = await change(on);
+  if (!e) return;
+  const skippedMsg = `Skipped ${e.name} on ${fmtDate(due)}`, backMsg = `${e.name} is due on ${fmtDate(due)} again`;
+  toast(on ? skippedMsg : backMsg, { undo: async () => {
+    await change(!on);
+    toast(on ? backMsg : skippedMsg);
+  } });
 }
 
 // The group chart's range (months back, or 'all'), kept while the app is open
@@ -534,6 +561,16 @@ export function openSheet(entry = null, tab = 'summary') {
     else if (rm) { tags = tags.filter(t => t !== rm.dataset.removeTag); renderTags(); }
     else if (add) { tagInput.value = ''; addTags([add.dataset.addTag]); }
     else if (ev.target.closest('[data-close]')) closeSheet();
+    else if (ev.target.closest('[data-skip], [data-unskip]')) {
+      const b = ev.target.closest('[data-skip], [data-unskip]');
+      setSkip(entry.id, b.dataset.skip || b.dataset.unskip, !!b.dataset.skip, () => {
+        const fresh = state.entries.find(x => x.id === entry.id);
+        const card = $('.sum-card', form);
+        if (!fresh || !card?.isConnected) return;
+        card.outerHTML = summaryCard(fresh);
+        drawGroupChart($('.group-chart', form), fresh);
+      });
+    }
     else if (ev.target.closest('[data-add-price]')) {
       const freqs = [...form.querySelectorAll('select[name=pfreq]')].map(s => s.value).filter(v => v !== 'once');
       const lastFreq = freqs.at(-1) || 'monthly';
@@ -675,6 +712,8 @@ export async function saveForm(form, existing) {
   const now = new Date().toISOString();
   const entry = {
     ...existing, // keep any fields this version of the form doesn't know about
+    // skipped due dates are saved as you skip them, so take them as they are now
+    ...(existing ? { skips: (state.entries.find(x => x.id === existing.id) || existing).skips } : {}),
     ...(scheduleSetByYou ? { scheduleSetByYou } : {}),
     id: existing?.id || uid(),
     type: f.type === 'income' ? 'income' : 'expense',

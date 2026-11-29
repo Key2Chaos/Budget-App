@@ -8,7 +8,7 @@ import { renderEntries } from './view-entries.js';
 import { txActions, txInput, txChange, drillDown } from './view-transactions.js';
 import { payeeActions, payeeInput, payeeChange } from './view-payees.js';
 import { accountActions, accountChange } from './view-accounts.js';
-import { openSheet, switchGroup } from './sheet-entry.js';
+import { openSheet, switchGroup, setSkip } from './sheet-entry.js';
 import { manageBudgets } from './sheet-budgets.js';
 import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport } from './importer.js';
 import { openManage } from './sheet-labels.js';
@@ -97,6 +97,7 @@ const actions = {
     await reload();
     toast(e.type === 'income' ? 'Marked as received' : 'Marked as paid');
   },
+  'skip-due': t => setSkip(t.dataset.id, t.dataset.due, true),
   // "Check these groups" on the Overview
   'end-group': t => updateGroup(t.dataset.id, e => ({ ...e, endDate: t.dataset.end }), e => `${e.name} ended ${fmtDate(t.dataset.end)}`),
   'keep-group': t => updateGroup(t.dataset.id, e => ({ ...e, keepGoingFrom: C.todayISO() }), e => `${e.name} kept going`),

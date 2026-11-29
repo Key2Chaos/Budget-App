@@ -234,7 +234,9 @@ export const stoppedAfter = (e, onISO = todayISO()) => (looksStopped(e, onISO) ?
 export function paymentSpans(e) {
   const out = [];
   let prev = null;
-  for (const p of paymentsOf(e)) {
+  // A skipped due date is a payment of nothing for its billing period (before a real one on the same day)
+  const items = [...skipsOf(e).map(d => ({ date: d, amount: 0, skip: true })), ...paymentsOf(e)].sort(byDate);
+  for (const p of items) {
     const f = FREQ[e.frequency === 'once' ? 'monthly' : freqOn(e, p.date)];
     if (f.irregular) { // no billing period to spread over: it counts on the day it was paid
       if (out.length && out.at(-1).to === p.date) out.at(-1).amount += countedAmount(p, e);
@@ -359,7 +361,18 @@ function schedules(e) {
   return out;
 }
 
-/** Next payment date on or after fromISO, or null if none. */
+/** Due dates you've said won't be paid (a payment holiday, a month it doesn't apply), oldest first. */
+export const skipsOf = e => (e.frequency === 'once' ? [] : [...(e.skips || [])].sort());
+export const isSkipped = (e, dueISO) => skipsOf(e).includes(dueISO);
+
+/** The next due date on or after fromISO that isn't skipped, or null. */
+export function nextPaymentDue(e, fromISO = todayISO()) {
+  let d = nextDue(e, fromISO);
+  for (let i = 0; d && isSkipped(e, d) && i < 100; i++) d = nextDue(e, addDaysISO(d, 1));
+  return d && isSkipped(e, d) ? null : d;
+}
+
+/** Next payment date on or after fromISO, or null if none (skipped ones included: see nextPaymentDue). */
 export function nextDue(e, fromISO = todayISO()) {
   if (e.frequency === 'once') return e.startDate >= fromISO ? e.startDate : null;
   const segs = schedules(e);
@@ -412,7 +425,7 @@ export function toPay(entries, today = todayISO(), aheadDays = 14) {
     if (!e.manual) continue;
     const from = [addDaysISO(today, -35), e.startDate].sort().at(-1);
     for (const due of occurrences(e, from, addDaysISO(today, aheadDays))) {
-      if (!isPaid(e, due)) out.push({ e, due, overdue: due < today });
+      if (!isPaid(e, due) && !isSkipped(e, due)) out.push({ e, due, overdue: due < today });
     }
   }
   return out.sort((a, b) => a.due.localeCompare(b.due));
