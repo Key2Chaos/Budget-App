@@ -157,3 +157,48 @@ test.describe('reports', () => {
     await expect(page.locator('.summary-head')).toHaveText('November 2026');
   });
 });
+
+test.describe('undo', () => {
+  test('deleting a tag, a budget or a payment can be undone', async ({ page }) => {
+    await openWithSample(page);
+    await tab(page, 'settings');
+    // a tag: gone from its groups, then back on them
+    await page.locator('[data-action=manage-labels]').click();
+    await page.locator('#manage [data-kind=tag]').click();
+    await page.locator('#manage [data-remove="shared"]').click();
+    await expect(page.locator('#toast')).toContainText('#shared deleted · removed from');
+    await expect.poll(() => page.locator('#manage .label-row .row-title').allInnerTexts()).not.toContain('#shared');
+    await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('#toast')).toContainText('#shared is back');
+    await expect.poll(() => page.locator('#manage .label-row .row-title').allInnerTexts()).toContain('#shared');
+    await page.locator('#manage [data-close]').click();
+    await tab(page, 'entries');
+    await expect(row(page, 'Netflix')).toContainText('#shared');
+
+    // a budget, put back where it was in the list
+    await tab(page, 'settings');
+    await page.locator('[data-action=manage-budgets]').click();
+    const names = () => page.locator('#budgets .label-row .row-title').allInnerTexts();
+    const before = await names();
+    await page.locator('#budgets [data-delete-budget]').first().click();
+    await expect(page.locator('#toast')).toContainText('deleted');
+    await expect.poll(async () => (await names()).length).toBe(before.length - 1);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#toast')).toContainText('is back');
+    await expect.poll(names).toEqual(before);
+    await page.locator('#budgets [data-close]').click();
+
+    // a payment in a payee group's sheet: back in its place before saving
+    await editEntry(page, 'Piano lessons');
+    await sheetPage(page, 'transactions');
+    const rows = page.locator('#payments .pay-row');
+    const count = await rows.count();
+    const first = await rows.first().locator('[name=paydate]').inputValue();
+    await rows.first().locator('[data-remove-payment]').click();
+    await expect(rows).toHaveCount(count - 1);
+    await expect(page.locator('#toast')).toContainText('Payment removed');
+    await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(rows).toHaveCount(count);
+    await expect(rows.first().locator('[name=paydate]')).toHaveValue(first);
+  });
+});

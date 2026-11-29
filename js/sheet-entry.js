@@ -544,7 +544,17 @@ export function openSheet(entry = null, tab = 'summary') {
       $('#payments', form).insertAdjacentHTML('afterbegin',
         payRow({ date: C.todayISO(), amount: est ? Math.round(est * 100) / 100 : '' }, form.type.value));
       $('#payments .pay-row input[name=payamount]', form).select();
-    } else if (ev.target.closest('[data-remove-payment]')) ev.target.closest('.pay-row').remove();
+    } else if (ev.target.closest('[data-remove-payment]')) {
+      // Nothing is saved until Save, but a misplaced tap shouldn't lose a payment: offer it back
+      const row = ev.target.closest('.pay-row');
+      const parent = row.parentElement, next = row.nextElementSibling;
+      row.remove();
+      toast('Payment removed · Save to keep the change', { undo: () => {
+        if (!parent.isConnected) return;
+        parent.insertBefore(row, next?.parentElement === parent ? next : null);
+        row.querySelector('[name=payamount]')?.focus();
+      } });
+    }
     else if (ev.target.closest('[data-flip-sign]')) {
       const row = ev.target.closest('.pay-row');
       const input = row.querySelector('[name=payamount]');

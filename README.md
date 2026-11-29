@@ -46,9 +46,11 @@ No backend, no account. All data lives on the device in IndexedDB.
   sidebar): `N` new payee group, `/` search, `1`–`6` the tabs and pages in the sidebar's order, `Esc`
   closes what's open or clears ticked rows, `Ctrl`/`⌘` `Z` undoes. They don't fire while you're
   typing in a box.
-- **Undo after deleting a payee group**: the message that says it's deleted has an *Undo* button
-  (or `Ctrl`/`⌘` `Z`) for a few seconds. It brings back the group, its payments, its payees and its
-  budget.
+- **Undo after deleting**: the message that says something's deleted has an *Undo* button (or
+  `Ctrl`/`⌘` `Z`) for a few seconds. A payee group comes back with its payments, payees and budget;
+  a category, method or tag goes back on the groups that had it; a budget goes back in its place; a
+  payment removed in a payee group's sheet goes back in the list (before you save). Labels and
+  budgets no longer ask "are you sure?" first.
 - **Drop a file anywhere** on the window to import it: a bank statement (.csv, several at once is
   fine) or a backup (.json).
 - **Transactions** (its own tab): every payment in every payee group in one table — date, payee,
