@@ -175,6 +175,44 @@ test('open one payment: add your note, your share and a tag; the table follows, 
   await expect(sheet.locator('#payError')).toHaveText('Your share is a percentage from 0 to 100.');
 });
 
+test('split part of a payment into another payee group, join it back, and Undo', async ({ page }) => {
+  await withCardStatement(page);
+  await page.locator('#txSearch').fill('disney');
+  await rows(page).first().locator('button.tx-name').click();
+  const sheet = page.locator('#payment');
+  // more than the payment isn't allowed
+  await sheet.locator('[name=splitAmount]').fill('20');
+  await sheet.locator('[data-split]').click();
+  await expect(sheet.locator('#payError')).toContainText('less than $13.99');
+  await sheet.locator('[name=splitAmount]').fill('4.99');
+  await sheet.locator('[data-split]').click();
+  await picker(page).locator('.pick-search').fill('Gift cards');
+  await picker(page).getByRole('button', { name: /Create “Gift cards”/ }).click();
+  await expect(page.locator('#toast')).toContainText('Split $4.99 off into Gift cards');
+
+  // two rows now, both marked split, adding up to what the bank took
+  await expect(rows(page)).toHaveCount(4);
+  await expect(page.locator('.tx-sum')).toContainText('Out $41.97');
+  const parts = page.locator('.tx-table tbody tr', { has: page.locator('.split-chip') });
+  await expect(parts).toHaveCount(2);
+  await expect(parts.locator('.tx-group')).toHaveText(['Disney Plus', 'Gift cards']);
+  await expect(parts.locator('.tx-amt')).toHaveText(['−$9.00', '−$4.99']);
+
+  // the part shows the whole split, and joins back
+  await parts.nth(1).locator('button.tx-name').click(); // the part in Gift cards
+  await expect(sheet.locator('.pay-fact', { hasText: 'The bank’s payment' })).toContainText('$13.99');
+  await sheet.getByRole('button', { name: 'Join back into Disney Plus' }).click();
+  await expect(page.locator('#toast')).toContainText('Joined back into Disney Plus · “Gift cards” removed (empty)');
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.locator('.split-chip')).toHaveCount(0);
+  await expect(rows(page).first().locator('.tx-amt')).toHaveText('−$13.99');
+  // Undo splits it again
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#toast')).toContainText('Split again, as it was');
+  await expect(rows(page)).toHaveCount(4);
+  await expect(page.locator('.split-chip')).toHaveCount(2);
+});
+
 test('Where it goes opens the payments behind a figure, with how the Overview counts it', async ({ page }) => {
   await withCardStatement(page);
   await tab(page, 'overview');
