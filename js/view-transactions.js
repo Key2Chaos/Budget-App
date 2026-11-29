@@ -8,7 +8,7 @@ import { state, $, esc, money, fmtDate, monthLong, monthYear, toast, tagFiltered
 import { accountOfPayment, openSheet } from './sheet-entry.js';
 import { pickGroup } from './picker.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
-import { movePayments, removeEmptyGroups, removedNote } from './groups.js';
+import { movePayments, removeEmptyGroups, removedNote, snapshot, restore } from './groups.js';
 import { render, reload } from './render.js'; // a cycle, but only used once everything has loaded
 
 /** How many rows to draw before "Show more" (thousands of imported payments are fine to filter, slow to draw). */
@@ -342,12 +342,20 @@ async function moveSelected() {
     ? newGroup({ name: choice.create, type, start: first, fromImport: true, category: suggestCategory(choice.create, type) })
     : state.entries.find(e => e.id === choice.id);
   if (!dest) return;
+  const before = snapshot([...froms, dest.id]);
+  const keys = rows.map(r => r.key);
   await movePayments(rows.map(r => ({ p: r.p, e: r.e })), dest);
   state.tx.sel.clear();
   await reload();
   const removed = await removeEmptyGroups(froms.filter(id => id !== dest.id));
   if (removed.length) render();
-  toast(`Moved ${rows.length} payment${rows.length === 1 ? '' : 's'} to ${dest.name}${removedNote(removed)}`);
+  const n = `${rows.length} payment${rows.length === 1 ? '' : 's'}`;
+  toast(`Moved ${n} to ${dest.name}${removedNote(removed)}`, { undo: async () => {
+    await restore(before);
+    state.tx.sel = new Set(keys); // still ticked, to move somewhere else
+    await reload();
+    toast(`Moved ${n} back`);
+  } });
 }
 
 // ---------- Drill down from the Overview ----------

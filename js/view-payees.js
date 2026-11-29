@@ -9,7 +9,7 @@ import { pickGroup } from './picker.js';
 import { openSheet } from './sheet-entry.js';
 import { payeeList, payeeStatus, isUngrouped, openPayee } from './sheet-payees.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
-import { movePayments, removeEmptyGroups, removedNote } from './groups.js';
+import { movePayments, removeEmptyGroups, removedNote, snapshot, restore } from './groups.js';
 
 export const freshPayeeView = () => ({ q: '', filter: 'all', sort: 'count', dir: -1, sel: new Set() });
 state.payeeView = freshPayeeView();
@@ -142,6 +142,7 @@ async function putInGroup() {
     : state.entries.find(e => e.id === choice.id);
   if (!dest) return;
   const sources = [...new Set(rows.flatMap(r => [r.payee.groupId, ...r.pays.map(x => x.e.id)]))].filter(id => id && id !== dest.id);
+  const before = snapshot([...sources, dest.id]);
   await movePayments(pays, dest);
   for (const r of rows) state.settings.payees = M.updatePayee(state.settings, r.payee.id, { groupId: dest.id });
   await saveSettings();
@@ -149,7 +150,13 @@ async function putInGroup() {
   await reload();
   const removed = await removeEmptyGroups(sources);
   if (removed.length) render();
-  toast(`${rows.length === 1 ? name : plural(rows.length, 'payee')} → ${dest.name}${pays.length ? ` · ${plural(pays.length, 'payment')} moved` : ''}${removedNote(removed)}`);
+  const who = rows.length === 1 ? name : plural(rows.length, 'payee');
+  toast(`${who} → ${dest.name}${pays.length ? ` · ${plural(pays.length, 'payment')} moved` : ''}${removedNote(removed)}`, { undo: async () => {
+    await restore(before);
+    state.payeeView.sel = new Set(rows.map(r => r.payee.id)); // still ticked, to put somewhere else
+    await reload();
+    toast(`${who} back where ${rows.length === 1 ? 'it was' : 'they were'}`);
+  } });
 }
 
 /** Set the selected payees to always ignore, or to transfers, on future imports. */

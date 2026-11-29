@@ -78,6 +78,12 @@ test('select several payments and move them to another payee group', async ({ pa
   await expect(page.locator('.tx-bulk')).toHaveCount(0);
   await expect(rows(page).locator('.tx-group')).toHaveText(['Netflix', 'Netflix', 'Netflix']);
   await shot(page, 'transactions');
+
+  // Undo puts them back where they were, still ticked
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#toast')).toContainText('Moved 3 payments back');
+  await expect(rows(page).locator('.tx-group')).toHaveText(['Disney Plus', 'Disney Plus', 'Disney Plus']);
+  await expect(page.locator('.tx-bulk')).toContainText('3 selected');
 });
 
 test('Where it goes opens the payments behind a figure, with how the Overview counts it', async ({ page }) => {

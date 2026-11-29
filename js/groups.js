@@ -57,6 +57,26 @@ export async function removeEmptyGroups(ids) {
   return gone.map(e => e.name);
 }
 
+/**
+ * What a move is about to change, so Undo can put it back: the groups in `ids` as they are now
+ * (null for one not saved yet, e.g. a new group the move will make), and the payees and budgets.
+ * Take it before moving, with every group the payments come from and the one they go to.
+ */
+export function snapshot(ids) {
+  return { entries: [...new Set(ids)].map(id => [id, state.entries.find(e => e.id === id) || null]),
+    payees: state.settings.payees, budgets: state.settings.budgets };
+}
+
+/** Put back what snapshot() saw: changed groups as they were, new ones gone, emptied ones back. Call reload() after. */
+export async function restore({ entries, payees, budgets }) {
+  const back = entries.map(([, e]) => e).filter(Boolean);
+  if (back.length) await db.putEntries(back);
+  for (const [id, e] of entries) if (!e) await db.deleteEntry(id);
+  state.settings.payees = payees;
+  state.settings.budgets = budgets;
+  await saveSettings();
+}
+
 /** "· Kmart Bondi removed (empty)" for a toast. */
 export const removedNote = names => (names.length
   ? ` · ${names.length === 1 ? `“${names[0]}”` : `${names.length} payee groups`} removed (empty)` : '');

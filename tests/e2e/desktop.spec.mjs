@@ -187,6 +187,27 @@ async function withCardStatement(page) {
   await expect(page.locator('#toast')).toContainText('Logged');
 }
 
+test('Undo after putting payees in a new payee group puts everything back', async ({ page }) => {
+  await withCardStatement(page);
+  await page.locator('.tabbar [data-tab=payees]').click();
+  const prow = name => page.locator('.p-table tbody tr', { has: page.locator('.g-open', { hasText: name }) });
+  const where = await prow('Disney Plus').locator('.p-where').textContent();
+  await prow('Disney Plus').locator('input[type=checkbox]').check();
+  await prow('Google One').locator('input[type=checkbox]').check();
+  await page.getByRole('button', { name: 'Put in payee group…' }).click();
+  await page.locator('#picker .pick-search').fill('Streaming and storage');
+  await page.locator('#picker').getByRole('button', { name: /Create “Streaming and storage”/ }).click();
+  await expect(page.locator('#toast')).toContainText('6 payments moved');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#toast')).toContainText('2 payees back where they were');
+  await expect(prow('Disney Plus').locator('.p-where')).toHaveText(where);
+  await expect(page.locator('.tx-bulk')).toContainText('2 selected · 6 payments');
+  // the new group has gone, and the ones the move emptied are back
+  await tab(page, 'entries');
+  await expect(page.locator('.g-table .g-open', { hasText: 'Streaming and storage' })).toHaveCount(0);
+  await expect(page.locator('.g-table .g-open', { hasText: /^Disney Plus$/ })).toHaveCount(1);
+});
+
 test('Payees page: a table to sort, and several payees put in a payee group at once', async ({ page }) => {
   await withCardStatement(page);
   await page.locator('.tabbar [data-tab=payees]').click();
