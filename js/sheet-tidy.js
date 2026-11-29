@@ -3,7 +3,7 @@
 import { db } from './db.js';
 import * as C from './calc.js';
 import * as Bank from './bank.js';
-import { categoryOptions, state, $, esc, toast, saveSettings, sheet, closeSheet, keepToast } from './core.js';
+import { showSheet, categoryOptions, state, $, esc, toast, saveSettings, sheet, closeSheet, keepToast } from './core.js';
 import { mergeGroups } from './groups.js';
 import { reload } from './render.js';
 import { suggestCategory } from './importer.js';
@@ -103,6 +103,6 @@ export function openTidy() {
       toast(`${picked.length} categor${picked.length === 1 ? 'y' : 'ies'} set`);
     }
   });
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
   keepToast();
 }

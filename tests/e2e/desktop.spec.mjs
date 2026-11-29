@@ -79,8 +79,10 @@ test('Groups and Settings use the width', async ({ page }) => {
 
 test('the edit sheet is wider, and opens from a click', async ({ page }) => {
   await openWithSample(page);
-  await tab(page, 'entries');
-  await page.locator('.g-table tbody tr', { hasText: 'Netflix' }).locator('.g-cat').click(); // anywhere on the row
+  // from the Overview, a payee group is a pop-up (from the Payee groups table, a side panel)
+  await card(page, 'Next 14 days').locator('[data-action=edit]', { hasText: 'Netflix' }).click();
+  await expect(page.locator('#sheet[open]')).toHaveCount(1);
+  expect(await page.locator('#sheet').evaluate(d => d.matches(':modal'))).toBe(true);
   const sheet = await box(page.locator('#sheet[open]'));
   expect(sheet.width).toBeGreaterThan(600);
   expect(sheet.width).toBeLessThanOrEqual(720);
@@ -418,4 +420,95 @@ test('a sheet opened straight after another closes stays open, with its contents
     await page.keyboard.press('Escape');
     await expect(page.locator('#sheet[open]')).toHaveCount(0);
   }
+});
+
+test('Payee groups: a group opens in a side panel beside the table, and arrow keys move through them', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'entries');
+  const rowOf = name => page.locator('.g-table tbody tr', { has: page.locator('.g-open', { hasText: new RegExp(`^${name}$`) }) });
+  const ids = await page.locator('.g-table tbody tr[data-id]').evaluateAll(trs => trs.map(t => t.dataset.id));
+  const names = await page.locator('.g-table tbody .g-open').allTextContents();
+  await rowOf(names[0]).locator('.g-cat').click();
+  const panel = page.locator('#sheet.panel[open]');
+  await expect(panel).toHaveCount(1);
+  expect(await page.locator('#sheet').evaluate(d => d.matches(':modal'))).toBe(false);
+  await expect(panel.locator('[name=name]')).toHaveValue(names[0]);
+  await expect(rowOf(names[0])).toHaveClass(/open/);
+  // beside the table, which still works: no overlap, and no sideways scrolling
+  await page.waitForTimeout(300); // it slides in
+  const p = await box(panel), t = await box(page.locator('.g-table'));
+  expect(p.x).toBeGreaterThanOrEqual(t.x + t.width - 1);
+  expect(p.x + p.width).toBeLessThanOrEqual(1281);
+  expect(await noSideScroll(page)).toBe(true);
+  await shot(page, 'side-panel');
+
+  // the table's rows open the next one in the same panel, on the same page
+  await panel.locator('[data-page=transactions]').click();
+  await rowOf(names[2]).click();
+  await expect(panel.locator('[name=name]')).toHaveValue(names[2]);
+  await expect(panel.locator('[data-page=transactions]')).toHaveClass(/on/);
+  await expect(rowOf(names[2])).toHaveClass(/open/);
+  await expect(rowOf(names[0])).not.toHaveClass(/open/);
+
+  // ↑ and ↓ step through the table (not while typing)
+  await panel.locator('h2').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(panel.locator('[name=name]')).toHaveValue(names[3]);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(panel.locator('[name=name]')).toHaveValue(names[1]);
+  expect(await page.locator('#sheet').getAttribute('data-entry')).toBe(ids[1]);
+
+  // unsaved changes: asked before they're dropped; keeping them stays put
+  await panel.locator('[data-page=summary]').click();
+  await panel.locator('[name=name]').fill('Changed name');
+  page.answers.push(false);
+  await panel.locator('h2').click();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => page.dialogs.at(-1)).toContain(`Discard your changes to “${names[1]}”?`);
+  await expect(panel.locator('[name=name]')).toHaveValue('Changed name');
+  await rowOf(names[4]).click(); // this time, yes
+  await expect(panel.locator('[name=name]')).toHaveValue(names[4]);
+
+  // saving works from the panel
+  await panel.locator('[name=name]').fill(`${names[4]} (edited)`);
+  await panel.locator('button[type=submit]').click();
+  await expect(page.locator('.g-table .g-open', { hasText: `${names[4]} (edited)` })).toHaveCount(1);
+
+  // Esc shuts it, even from a box in it, and the table gets its width back
+  await rowOf(names[0]).click();
+  await panel.locator('[name=name]').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet[open]')).toHaveCount(0);
+  await expect(page.locator('.g-table tbody tr.open')).toHaveCount(0);
+  await expect(page.locator('.g-table th.g-last')).toBeVisible();
+});
+
+test('the side panel gives way: a pop-up, another tab, or a narrower window', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'entries');
+  await page.locator('.g-table tbody tr').first().click();
+  await expect(page.locator('#sheet.panel[open]')).toHaveCount(1);
+  // a pop-up (here: a new payee group) takes over the sheet as a pop-up
+  await page.locator('#addBtn').click();
+  await expect(page.locator('#sheet[open] h2')).toHaveText('New payee group');
+  expect(await page.locator('#sheet').evaluate(d => d.matches(':modal') && !d.classList.contains('panel'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet[open]')).toHaveCount(0);
+
+  // another tab: the panel shuts
+  await page.locator('.g-table tbody tr').first().click();
+  await expect(page.locator('#sheet.panel[open]')).toHaveCount(1);
+  await page.locator('.tabbar [data-tab=overview]').click();
+  await expect(page.locator('#sheet[open]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.body.classList.contains('panel-open'))).toBe(false);
+
+  // a narrower window: it becomes a pop-up, still open
+  await tab(page, 'entries');
+  await page.locator('.g-table tbody tr').first().click();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(page.locator('#sheet.panel')).toHaveCount(0);
+  await expect(page.locator('#sheet[open]')).toHaveCount(1);
+  expect(await page.locator('#sheet').evaluate(d => d.matches(':modal'))).toBe(true);
+  await expect(page.locator('#sheet [name=name]')).not.toHaveValue('');
 });

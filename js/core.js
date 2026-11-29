@@ -124,7 +124,7 @@ export function relDays(n) {
 /** After redrawing an open sheet in place: put back a toast that's still showing (it lives inside the sheet). */
 export function keepToast() {
   const t = toast.el;
-  if (t?.classList.contains('show') && sheet.open && t.parentElement !== sheet) sheet.append(t);
+  if (t?.classList.contains('show') && sheet.open && sheet.dataset.mode !== 'panel' && t.parentElement !== sheet) sheet.append(t);
 }
 
 /**
@@ -135,7 +135,7 @@ export function toast(msg, { undo } = {}) {
   // Keep our own reference: the toast may get detached when the sheet's contents are replaced.
   const t = (toast.el ||= $('#toast'));
   // an open <dialog> sits above everything else, so show the toast inside it
-  const host = $('#sheet').open ? $('#sheet') : document.body;
+  const host = sheet.open && sheet.dataset.mode !== 'panel' ? sheet : document.body;
   if (t.parentElement !== host) host.append(t);
   t.textContent = msg;
   toast.undo = null;
@@ -221,6 +221,24 @@ export function sectionize(root, cls) {
   if (sec) root.append(wrap);
 }
 export const sheet = $('#sheet');
+// Wide enough for a payee group to open in a panel beside the Payee groups table
+export const panelScreen = matchMedia('(min-width: 1100px)');
+
+/**
+ * Show the sheet: a pop-up over the page, or with `panel`, a side panel beside it (the page still
+ * works). A sheet already open the other way is switched over, keeping what's been drawn in it.
+ */
+export function showSheet({ panel = false } = {}) {
+  const mode = panel ? 'panel' : 'modal';
+  if (sheet.open && sheet.dataset.mode !== mode) sheet.close(); // the close event leaves it be: it reopens below
+  sheet.dataset.mode = mode;
+  sheet.classList.toggle('panel', panel);
+  document.body.classList.toggle('panel-open', panel);
+  document.body.classList.toggle('modal-open', !panel);
+  if (!sheet.open) { if (panel) sheet.show(); else sheet.showModal(); }
+}
+/** Is the sheet open as a side panel? */
+export const panelOpen = () => sheet.open && sheet.dataset.mode === 'panel';
 
 export function closeSheet() {
   sheet.close();

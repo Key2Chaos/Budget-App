@@ -28,7 +28,9 @@ No backend, no account. All data lives on the device in IndexedDB.
 - **Payee groups on a computer** are a table: name and tags, category, schedule, next due, amount,
   what each costs a month (or a year, or the last 12 months, following the Overview's switch) and
   when it was last paid. Click a heading to sort by it, and again to reverse it; it starts with the
-  biggest a month first. Click a row to open the group. A phone keeps the list (Recurring, One-off,
+  biggest a month first. Click a row to open the group: in a window 1100px or wider it opens in a
+  panel beside the table, which stays usable. Click another row, or press `↑`/`↓`, to switch
+  (you're asked first if there are unsaved changes); `Esc` shuts it. A phone keeps the list (Recurring, One-off,
   Ended).
 - **Payees and Accounts in the sidebar** on a computer, under *Your data* (on a phone they stay in
   Settings).
@@ -44,7 +46,7 @@ No backend, no account. All data lives on the device in IndexedDB.
     see its payments on the Transactions tab (*‹ Accounts* goes back). *Rename* is there too.
 - **Keyboard shortcuts** (press `?` for the list, or *Keyboard shortcuts* at the foot of the
   sidebar): `N` new payee group, `/` search, `1`–`6` the tabs and pages in the sidebar's order, `Esc`
-  closes what's open or clears ticked rows, `Ctrl`/`⌘` `Z` undoes. They don't fire while you're
+  closes what's open or clears ticked rows, `↑`/`↓` the previous or next payee group in the side panel, `Ctrl`/`⌘` `Z` undoes. They don't fire while you're
   typing in a box.
 - **Undo after deleting**: the message that says something's deleted has an *Undo* button (or
   `Ctrl`/`⌘` `Z`) for a few seconds. A payee group comes back with its payments, payees and budget;

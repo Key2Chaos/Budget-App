@@ -6,7 +6,7 @@ import { db } from './db.js';
 import * as Bank from './bank.js';
 import * as M from './model.js';
 import { normalizeEntry } from './schema.js';
-import { state, $, esc, uid, money, fmtDate, toast, saveSettings, sheet, closeSheet, newGroup, keepToast } from './core.js';
+import { showSheet, state, $, esc, uid, money, fmtDate, toast, saveSettings, sheet, closeSheet, newGroup, keepToast } from './core.js';
 import { reload } from './render.js';
 import { pick, pickGroup } from './picker.js';
 import { payeeOfPayment } from './sheet-entry.js';
@@ -93,7 +93,7 @@ export function openPayees() {
     const p = ev.target.closest('[data-payee]');
     if (p) openPayee(p.dataset.payee);
   });
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
   keepToast();
 }
 
@@ -170,7 +170,7 @@ export function openPayee(id) {
     }
     if (ev.target.closest('[data-merge]')) return mergeInto(row);
   });
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
   keepToast();
 }
 

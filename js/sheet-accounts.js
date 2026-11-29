@@ -2,7 +2,7 @@
 // last statement, money in and out this month, and their transactions.
 import * as C from './calc.js';
 import * as M from './model.js';
-import { state, $, esc, money, fmtDate, saveSettings, sheet, closeSheet, keepToast } from './core.js';
+import { showSheet, state, $, esc, money, fmtDate, saveSettings, sheet, closeSheet, keepToast } from './core.js';
 import { accountOfPayment } from './sheet-entry.js';
 import { renameAccount } from './importer.js';
 
@@ -73,6 +73,6 @@ export function openAccounts(openKey = null) {
     state.settings.accounts = M.updateAccount(state.settings, k.dataset.kind, { kind: k.value });
     await saveSettings();
   });
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
   keepToast();
 }

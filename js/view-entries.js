@@ -2,7 +2,7 @@
 // table you can sort on a computer.
 import * as C from './calc.js';
 import * as R from './reports.js';
-import { state, esc, money, signed, fmtDate, tagFiltered, tagBar, view, sectionize, wideScreen } from './core.js';
+import { state, esc, money, signed, fmtDate, tagFiltered, tagBar, view, sectionize, wideScreen, panelOpen, sheet } from './core.js';
 
 /** How the computer's table is sorted: a column key, and 1 (A–Z, earliest first) or −1. */
 state.groupSort = { key: 'per', dir: -1 };
@@ -123,7 +123,8 @@ function groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals })
       data-action="grp-sort" data-key="${k2}">${label}<span class="sort-ind" aria-hidden="true">${on ? (dir > 0 ? '▲' : '▼') : ''}</span></button></th>`;
   };
   const none = '<span class="muted">—</span>';
-  const tr = r => `<tr class="${r.ended ? 'ended' : ''}" data-action="edit" data-id="${r.e.id}">
+  const openId = panelOpen() ? sheet.dataset.entry : null; // shown in the side panel
+  const tr = r => `<tr class="${r.ended ? 'ended' : ''}${r.e.id === openId ? ' open' : ''}" data-action="edit" data-id="${r.e.id}">
       <td class="g-name"><button type="button" class="g-open" data-action="edit" data-id="${r.e.id}">${esc(r.e.name)}</button>
         ${r.e.tags?.length ? `<span class="row-tags">${r.e.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
       <td class="g-cat">${esc(r.e.category || '')}</td>

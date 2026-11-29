@@ -1,7 +1,7 @@
 // The Manage labels sheet: rename, merge or remove categories, payment methods and tags.
 import { db } from './db.js';
 import { normalizeTags, cleanTag, cleanLabel } from './schema.js';
-import { LABELS, labelsOf, labelCounts, state, $, esc, toast, sheet, closeSheet } from './core.js';
+import { showSheet, LABELS, labelsOf, labelCounts, state, $, esc, toast, sheet, closeSheet } from './core.js';
 import { render } from './render.js';
 
 export let manageKind = 'category';
@@ -54,7 +54,7 @@ export function openManage(kind = manageKind) {
     else if (rem) await removeLabel(kind, rem.dataset.remove);
   });
 
-  if (!sheet.open) { document.body.classList.add('modal-open'); sheet.showModal(); }
+  showSheet();
 }
 
 /** Replace (or with to === null, remove) a label on every entry that has it. Returns the count changed. */
