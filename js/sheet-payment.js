@@ -72,9 +72,9 @@ export function openPayment(p, e) {
       ${p.splitOf && home ? `<button type="button" class="btn" data-join>Join back into ${esc(home.e.name)}</button>` : ''}` : ''}
       <section class="card form">
         <label class="field"><span>Split off</span>
-          <input name="splitAmount" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="Amount to split off into another payee group">
-          <button type="button" class="btn small" data-split>Choose payee group…</button></label>
+          <input name="splitAmount" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="Amount to split off into another payee group"></label>
       </section>
+      <button type="button" class="btn" data-split>Choose payee group…</button>
       <p class="fine pad-x">Put part of this payment in another payee group, e.g. a gift card bought with the groceries. The bank’s
         payment stays as one: the parts add up to it.</p>
       <p class="form-error" id="payError" role="alert"></p>
