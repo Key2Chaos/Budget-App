@@ -65,6 +65,13 @@ export const isEnded = (e, onISO = todayISO()) =>
 
 /** Fraction of the bill that is yours (e.g. 0.5 for a bill split in half). */
 export const shareOf = e => (Number.isFinite(e.share) && e.share > 0 && e.share < 100 ? e.share / 100 : 1);
+/** Your share of one payment: its own if it has one (e.g. a dinner you split this once), else its group's. */
+export const payShareOf = (p, e) => (Number.isFinite(p.share) && p.share >= 0 && p.share <= 100 ? p.share / 100 : shareOf(e));
+/**
+ * A payment's amount as the group's figures count it: the full bill, or for a payment with its own
+ * share, scaled so that the group's share of it comes to yours (the figures apply shareOf(e) after).
+ */
+export const countedAmount = (p, e) => (Number.isFinite(p.share) ? p.amount * payShareOf(p, e) / shareOf(e) : p.amount);
 
 const byDate = (a, b) => a.date.localeCompare(b.date);
 export const paymentsOf = e => [...(e.payments || [])].sort(byDate);
@@ -114,7 +121,7 @@ export function estimateOn(e, dateISO = todayISO()) {
 }
 
 /** Total logged in a calendar month (full bill). */
-const loggedIn = (e, start, end) => (e.payments || []).filter(x => x.date >= start && x.date <= end).reduce((s, x) => s + x.amount, 0);
+const loggedIn = (e, start, end) => (e.payments || []).filter(x => x.date >= start && x.date <= end).reduce((s, x) => s + countedAmount(x, e), 0);
 const monthBounds = (y, m0) => [iso(new Date(y, m0, 1)), iso(new Date(y, m0 + 1, 0))];
 
 /** Complete months averaged for "about per month": a year, so one big month doesn't set the forecast. */
@@ -230,17 +237,18 @@ export function paymentSpans(e) {
   for (const p of paymentsOf(e)) {
     const f = FREQ[e.frequency === 'once' ? 'monthly' : freqOn(e, p.date)];
     if (f.irregular) { // no billing period to spread over: it counts on the day it was paid
-      if (out.length && out.at(-1).to === p.date) out.at(-1).amount += p.amount;
-      else out.push({ fromExcl: addDaysISO(p.date, -1), to: p.date, amount: p.amount, days: 1, irregular: true });
+      if (out.length && out.at(-1).to === p.date) out.at(-1).amount += countedAmount(p, e);
+      else out.push({ fromExcl: addDaysISO(p.date, -1), to: p.date, amount: countedAmount(p, e), days: 1, irregular: true });
       prev = p.date;
       continue;
     }
     let from = f.days ? addDaysISO(p.date, -f.days) : iso(addMonths(parse(p.date), -f.months));
     if (prev && prev > from) from = prev;
     const days = daysBetween(from, p.date);
-    if (days > 0) out.push({ fromExcl: from, to: p.date, amount: p.amount, days });
-    else if (out.length) out.at(-1).amount += p.amount; // second payment on the same day
-    else out.push({ fromExcl: addDaysISO(p.date, -1), to: p.date, amount: p.amount, days: 1 });
+    const a = countedAmount(p, e);
+    if (days > 0) out.push({ fromExcl: from, to: p.date, amount: a, days });
+    else if (out.length) out.at(-1).amount += a; // second payment on the same day
+    else out.push({ fromExcl: addDaysISO(p.date, -1), to: p.date, amount: a, days: 1 });
     prev = p.date;
   }
   return out;
@@ -253,7 +261,7 @@ export function monthAmount(e, y, m0) {
   const share = shareOf(e);
   if (e.frequency === 'once') {
     const pays = e.payments || [];
-    if (pays.length) return share * pays.filter(p => p.date >= start && p.date <= end).reduce((s, p) => s + p.amount, 0);
+    if (pays.length) return share * pays.filter(p => p.date >= start && p.date <= end).reduce((s, p) => s + countedAmount(p, e), 0);
     return e.startDate >= start && e.startDate <= end ? share * priceOn(e, e.startDate) : 0;
   }
   if (isIrregular(e, end) && !(e.startDate > end)) return share * irregularMonth(e, start, end);

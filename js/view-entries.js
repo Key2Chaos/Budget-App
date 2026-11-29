@@ -32,7 +32,7 @@ export function renderEntries() {
   const row = e => {
     const inc = e.type === 'income';
     const once = e.frequency === 'once';
-    const full = once ? (e.payments?.length ? e.payments.reduce((s, p) => s + p.amount, 0) : C.priceOn(e, e.startDate))
+    const full = once ? (e.payments?.length ? e.payments.reduce((s, p) => s + C.countedAmount(p, e), 0) : C.priceOn(e, e.startDate))
                       : C.estimateOn(e, today);
     const due = C.nextDue(e, today);
     const last = C.paymentsOf(e).at(-1);
@@ -97,7 +97,7 @@ function groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals })
     const once = e.frequency === 'once';
     const ended = C.isEnded(e, today);
     const inc = e.type === 'income';
-    const full = (once ? (e.payments?.length ? e.payments.reduce((s, p) => s + p.amount, 0) : C.priceOn(e, e.startDate))
+    const full = (once ? (e.payments?.length ? e.payments.reduce((s, p) => s + C.countedAmount(p, e), 0) : C.priceOn(e, e.startDate))
                        : C.estimateOn(e, today)) * C.shareOf(e);
     const schedule = once ? 'One-off' : ended ? `Ended ${fmtDate(C.stopDate(e))}` : C.FREQ[C.freqOn(e, today)].label;
     const next = once ? (e.startDate >= today ? e.startDate : '') : ended ? '' : C.nextDue(e, today) || '';

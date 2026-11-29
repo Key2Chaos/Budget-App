@@ -172,12 +172,12 @@ export function entriesRows(entries, today = C.todayISO()) {
 
 export function paymentsRows(entries, settings = {}) {
   const head = ['Date', 'Name', 'Type', 'Category', 'Amount (full bill)', 'Your share', 'For payment due', 'Note',
-    'Payee', 'Account', 'Payment method', 'Tags'];
+    'Payee', 'Account', 'Payment method', 'Tags', 'Your note'];
   const rows = [];
   for (const e of entries) for (const p of e.payments || []) {
     rows.push([p.date, e.name, e.type === 'income' ? 'Income' : 'Expense', e.category, p.amount,
-      p.amount * C.shareOf(e), p.due, p.note, p.payee ? M.keyTitle(settings, p.payee) : '',
-      p.account ? M.accountName(settings, p.account) : '', p.method || (p.source ? '' : e.method), C.paymentTags(p, e).join(' ')]);
+      p.amount * C.payShareOf(p, e), p.due, p.note, p.payee ? M.keyTitle(settings, p.payee) : '',
+      p.account ? M.accountName(settings, p.account) : '', p.method || (p.source ? '' : e.method), C.paymentTags(p, e).join(' '), p.memo || '']);
   }
   rows.sort((a, b) => a[0].localeCompare(b[0]));
   return [head, ...rows];

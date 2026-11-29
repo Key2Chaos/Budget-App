@@ -64,6 +64,10 @@ No backend, no account. All data lives on the device in IndexedDB.
     method. Tag filters apply here too.
   - On a computer, click a column heading to sort by it, and again to reverse it. On a phone,
     *Filters & sort* opens the same filters and a Sort menu.
+  - **Click a payee** to open that payment: the date, account, method and the bank's text, plus
+    **your note** (shown in the table and found by search), **your share** of just this payment
+    (e.g. 50% of a dinner you split, or 0% of one you were paid back for; blank = the payee group's
+    share) and its own **tags**. *Save* has Undo.
   - Tick payments (or *Select all*) and **Tag…** them, or **Move to…** another payee group in one go. Groups the app
     made that are left empty are removed, as with every move.
   - **By payee group** shows each group's total for the payments shown and, for whole months, what
@@ -125,7 +129,8 @@ No backend, no account. All data lives on the device in IndexedDB.
 - **Manual payments** (cash, bank transfer): switch on *Manual payment*. They appear under **To
   pay** on the Overview with a **Mark paid** button. Missed ones show as overdue.
 - **Your share**: for split bills, set your % and only your part counts in totals. The full bill
-  is still stored.
+  is still stored. A single payment can have its own share (open it from Transactions), e.g. a
+  dinner you split this once in a group that's otherwise all yours.
 - **Notice period**: the Contracts warning counts down to the last day you can give notice, not the
   end date.
 - **Overview**: this month's income, spending and what's left over. Also a chart over 6M, 1Y, 2Y or
@@ -416,6 +421,7 @@ ask for the history to be rewritten if you also want it gone from old commits.
 | `js/sheet-entry.js` | The entry sheet (Summary, Transactions, Accounts), save and delete |
 | `js/sheet-budgets.js`, `js/sheet-labels.js` | The Budgets and Manage labels sheets |
 | `js/sheet-paytags.js` | Tag… on Transactions: tags on single payments |
+| `js/sheet-payment.js` | One payment, opened from Transactions: your note, your share, its tags |
 | `js/importer.js` | Bank import screens: review, apply, undo (the pure logic is in `bank.js`) |
 | `js/model.js` | Your accounts and payees (format v5): pure functions, tested in `npm test` |
 | `js/picker.js` | The picker: choose a group (or payee), or type a name to create one |

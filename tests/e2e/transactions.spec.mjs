@@ -138,6 +138,43 @@ test('tag single payments: they show, filter and count on the Overview; untag, U
   await expect(page.locator('#toast')).toContainText('#holiday deleted · removed from 1 payment');
 });
 
+test('open one payment: add your note, your share and a tag; the table follows, and Undo puts it back', async ({ page }) => {
+  await withCardStatement(page);
+  await page.locator('#txSearch').fill('disney');
+  await rows(page).first().getByRole('button', { name: 'Disney Plus' }).first().click();
+  const sheet = page.locator('#payment');
+  await expect(sheet.locator('h2')).toHaveText('Disney Plus');
+  await expect(sheet.locator('.pay-big')).toHaveText('−$13.99');
+  await expect(sheet).toContainText('3 Nov');
+  await expect(sheet.locator('#shareNote')).toContainText('Same as the payee group (100%)');
+  await sheet.locator('[name=memo]').fill('Shared with Sam');
+  await sheet.locator('[name=share]').fill('50');
+  await expect(sheet.locator('#shareNote')).toContainText('$7.00 of $13.99 is yours');
+  await sheet.locator('#tagInput').fill('kids');
+  await page.keyboard.press('Enter');
+  await sheet.locator('[type=submit]').click();
+  await expect(page.locator('#toast')).toContainText('Payment saved');
+  const first = rows(page).first();
+  await expect(first.locator('.tx-memo')).toHaveText('Shared with Sam');
+  await expect(first.locator('.row-tags')).toHaveText('#kids');
+  await expect(first.locator('.tx-amt small')).toHaveText('yours −$7.00');
+  await expect(page.locator('.tx-sum')).toContainText('$34.98'); // 7.00 + 13.99 + 13.99, rounded per payment
+  // search finds your note
+  await page.locator('#txSearch').fill('sam');
+  await expect(rows(page)).toHaveCount(1);
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#toast')).toContainText('Payment put back as it was');
+  await expect(rows(page)).toHaveCount(0);
+  await page.locator('#txSearch').fill('disney');
+  await expect(rows(page).first().locator('.tx-memo')).toHaveCount(0);
+
+  // a share that isn't a percentage isn't saved
+  await rows(page).first().getByRole('button', { name: 'Disney Plus' }).first().click();
+  await sheet.locator('[name=share]').fill('120');
+  await sheet.locator('[type=submit]').click();
+  await expect(sheet.locator('#payError')).toHaveText('Your share is a percentage from 0 to 100.');
+});
+
 test('Where it goes opens the payments behind a figure, with how the Overview counts it', async ({ page }) => {
   await withCardStatement(page);
   await tab(page, 'overview');

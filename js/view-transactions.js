@@ -10,6 +10,7 @@ import { pickGroup } from './picker.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
 import { movePayments, removeEmptyGroups, removedNote, snapshot, restore } from './groups.js';
 import { openPaymentTags } from './sheet-paytags.js';
+import { openPayment } from './sheet-payment.js';
 import { render, reload } from './render.js'; // a cycle, but only used once everything has loaded
 
 /** How many rows to draw before "Show more" (thousands of imported payments are fine to filter, slow to draw). */
@@ -83,7 +84,7 @@ export function allRows(entries = tagFiltered()) {
       payee: p.payee ? M.keyTitle(state.settings, p.payee) : '',
       group: e.name, category: categoryOf(e), account: accountLabel(p, e),
       method: p.method || (p.source ? '' : e.method || ''),
-      amount, mine: amount * C.shareOf(e), tags: C.ownTags(p, e),
+      amount, mine: amount * C.payShareOf(p, e), tags: C.ownTags(p, e),
     });
   }
   return out;
@@ -104,7 +105,7 @@ export function filterRows(rows, tx, range) {
     && (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)
     && (!tx.account || r.account === tx.account)
     && (!tx.method || lc(r.method) === lc(tx.method))
-    && (!q || [r.payee, r.group, r.category, r.account, r.method, r.p.note, Math.abs(r.amount).toFixed(2), ...C.paymentTags(r.p, r.e).map(t => '#' + t)].some(f => lc(f).includes(q))));
+    && (!q || [r.payee, r.group, r.category, r.account, r.method, r.p.note, Math.abs(r.amount).toFixed(2), r.p.memo, ...C.paymentTags(r.p, r.e).map(t => '#' + t)].some(f => lc(f).includes(q))));
   const k = tx.sort, d = tx.dir;
   const cmp = k === 'amount' ? (a, b) => a.amount - b.amount
     : k === 'date' ? (a, b) => a.date.localeCompare(b.date)
@@ -155,7 +156,7 @@ export function renderTransactions() {
 
   const out = rows.filter(r => r.mine < 0).reduce((s, r) => s - r.mine, 0);
   const inn = rows.filter(r => r.mine > 0).reduce((s, r) => s + r.mine, 0);
-  const shared = rows.some(r => C.shareOf(r.e) < 1);
+  const shared = rows.some(r => C.payShareOf(r.p, r.e) < 1);
   const sel = rows.filter(r => tx.sel.has(r.key));
   const selTotal = sel.reduce((s, r) => s + r.mine, 0);
   const filtersOn = tx.q || tx.period !== 'all' || tx.type !== 'all' || tx.category || tx.group || tx.account || tx.method;
@@ -168,11 +169,12 @@ export function renderTransactions() {
       <button type="button" data-action="tx-sort" data-key="${k}">${label}<span class="sort-ind" aria-hidden="true">${on ? (tx.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`;
   };
   const row = r => {
-    const s = C.shareOf(r.e) < 1;
+    const s = C.payShareOf(r.p, r.e) < 1;
     return `<tr class="${tx.sel.has(r.key) ? 'sel' : ''}">
       <td class="tx-check"><input type="checkbox" data-sel="${esc(r.key)}" ${tx.sel.has(r.key) ? 'checked' : ''} aria-label="Select ${esc(r.payee || r.group)} on ${esc(fmtDate(r.date))}"></td>
       <td class="tx-date">${esc(fmtDate(r.date))}</td>
-      <td class="tx-payee"><span class="tx-name">${esc(r.payee || r.group)}</span>${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length
+      <td class="tx-payee"><button type="button" class="tx-name" data-action="tx-pay" data-key="${esc(r.key)}" title="See this payment">${esc(r.payee || r.group)}</button>${r.p.memo
+        ? `<span class="tx-memo">${esc(r.p.memo)}</span>` : ''}${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length
         ? `<span class="row-tags">${r.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
       <td class="tx-group"><button type="button" class="link small-link" data-action="tx-open" data-id="${esc(r.e.id)}" title="Open ${esc(r.group)}">${esc(r.group)}</button></td>
       <td class="tx-cat">${esc(r.category)}</td>
@@ -290,6 +292,7 @@ export const txActions = {
   'tx-back': () => { state.tab = state.tx.origin?.back || 'overview'; state.tx.origin = null; window.scrollTo(0, 0); render(); },
   'tx-move': () => moveSelected(),
   'tx-tag': () => tagSelected(),
+  'tx-pay': t => { const r = allRows().find(x => x.key === t.dataset.key); if (r) openPayment(r.p, r.e); },
 };
 
 export function txInput(ev) {

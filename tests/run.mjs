@@ -931,11 +931,11 @@ test('budgets by group follow the group, not its name; exports show payee, accou
   assert.equal(R.inBudget({ ...internet, name: 'Renamed' }, budget), true, 'renaming the group keeps its budget');
   assert.equal(R.inBudget({ ...internet, id: 'other' }, budget), false);
   const rows = R.paymentsRows(entries, settings);
-  assert.deepEqual(rows[0].slice(-4, -1), ['Payee', 'Account', 'Payment method']);
+  assert.deepEqual(rows[0].slice(-5, -2), ['Payee', 'Account', 'Payment method']);
   const i2 = rows.find(r => r[7].startsWith('SUPERLOOP LIMITED'));
-  assert.deepEqual(i2.slice(-4, -1), ['Home internet', 'Everyday card', 'Credit card'], 'merged payee uses its name; renamed account');
+  assert.deepEqual(i2.slice(-5, -2), ['Home internet', 'Everyday card', 'Credit card'], 'merged payee uses its name; renamed account');
   const hand = rows.find(r => r[0] === '2026-08-09');
-  assert.deepEqual(hand.slice(-4, -1), ['', '', 'Direct debit'], 'logged by hand: the group\'s method');
+  assert.deepEqual(hand.slice(-5, -2), ['', '', 'Direct debit'], 'logged by hand: the group\'s method');
   const payees = R.payeesRows(entries, settings);
   assert.deepEqual(payees.find(r => r[0] === 'Home internet'), ['Home internet', 'Home internet', 'SUPERLOOP | SUPERLOOP LIMITED', 2, 178]);
   assert.equal(payees.find(r => r[0] === 'Cafe Example')[1], 'Always ignored');
@@ -970,9 +970,38 @@ test('a payment can have its own tags: kept tidy, counted in tag budgets and exp
   assert.equal(part.partOf, group);
   // the export lists each payment's tags, the group's first
   const rows = R.paymentsRows([group]);
-  assert.equal(rows[0].at(-1), 'Tags');
-  assert.equal(rows.find(r => r[0] === '2026-11-03').at(-1), 'shopping holiday');
-  assert.equal(rows.find(r => r[0] === '2026-11-10').at(-1), 'shopping');
+  assert.equal(rows[0].at(-2), 'Tags');
+  assert.equal(rows.find(r => r[0] === '2026-11-03').at(-2), 'shopping holiday');
+  assert.equal(rows.find(r => r[0] === '2026-11-10').at(-2), 'shopping');
+});
+
+test('a payment can have your own share and note: figures and the export use them; the group keeps its share', () => {
+  const dinners = normalizeEntry({ id: 'd', type: 'expense', name: 'Eating out', frequency: 'irregular', startDate: '2026-10-01',
+    share: 50, prices: [{ from: '2026-10-01', amount: null, frequency: 'irregular' }], variable: true,
+    payments: [
+      { id: 'a', date: '2026-10-03', amount: 100 },                                     // the group's 50%: 50 is yours
+      { id: 'b', date: '2026-10-10', amount: 80, share: '100', memo: '  My shout  ' },  // all yours this time
+      { id: 'c', date: '2026-10-20', amount: 40, share: 0 },                            // paid back in full
+      { id: 'x', date: '2026-10-21', amount: 10, share: 150, memo: '' },                // not a percentage: ignored
+    ] });
+  const [a, b, c, x] = dinners.payments;
+  assert.equal('share' in a, false);
+  assert.equal(b.share, 100);
+  assert.equal(b.memo, 'My shout', 'trimmed');
+  assert.equal(c.share, 0);
+  assert.equal('share' in x, false);
+  assert.equal('memo' in x, false, 'no empty note saved');
+  assert.equal(C.payShareOf(a, dinners), 0.5);
+  assert.equal(C.payShareOf(b, dinners), 1);
+  assert.equal(C.payShareOf(c, dinners), 0);
+  // October: 50 + 80 + 0 + 5
+  assert.ok(Math.abs(C.monthAmount(dinners, 2026, 9) - 135) < 1e-9);
+  const rows = R.paymentsRows([dinners]);
+  assert.equal(rows[0].at(-1), 'Your note');
+  const rb = rows.find(r => r[0] === '2026-10-10');
+  assert.equal(rb[5], 80, 'your share column');
+  assert.equal(rb.at(-1), 'My shout');
+  assert.equal(rows.find(r => r[0] === '2026-10-03')[5], 50);
 });
 
 // ---------- Smarter schedules (Nov 2026) ----------
