@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever you deploy changes so phones pick them up.
-const VERSION = 'v46';
+const VERSION = 'v47';
 const CACHE = `budget-${VERSION}`;
 const ASSETS = [
   './',

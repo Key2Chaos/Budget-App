@@ -758,3 +758,19 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 0.5px s
 #dropZone div { display: grid; gap: 4px; text-align: center; padding: 20px 28px; border-radius: 16px; background: var(--card); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18); }
 #dropZone strong { font-size: 18px; }
 #dropZone span { color: var(--muted); font-size: 14px; }
+
+/* ---------- Chart: the month under the mouse ---------- */
+.chart { position: relative; }
+.c-hv-line { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
+.c-hv-dot { fill: var(--card); stroke-width: 2; opacity: 0.8; }
+.c-tip { position: absolute; top: 8px; z-index: 5; min-width: 150px; padding: 8px 10px; border-radius: 10px;
+  background: var(--card); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16); border: 0.5px solid var(--line);
+  font-size: 13px; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+.c-tip.show { opacity: 1; }
+.c-tip .c-tip-month { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.c-tip .c-tip-month span { font-weight: 400; color: var(--muted); }
+.c-tip-row { display: flex; align-items: center; gap: 6px; padding: 1px 0; color: var(--muted); }
+.c-tip-row b { margin-left: auto; padding-left: 12px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-tip-net { border-top: 0.5px solid var(--line); margin-top: 3px; padding-top: 4px; }
+.c-tip-row b.pos { color: var(--pos); } .c-tip-row b.neg { color: var(--neg); }
+.c-tip .sw { margin-right: 0; }

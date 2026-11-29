@@ -46,9 +46,11 @@ export function buildChart(data, { currentIdx, axisFmt, monthFmt, wide = false, 
     if (n <= 15) data.forEach((d, i) => { s += `<circle cx="${x(i)}" cy="${y(d[key])}" r="2.2" class="c-dot c-${key}"/>`; });
   }
 
-  // Highlight (moved by the app on tap / drag)
+  // Highlight (moved by the app on tap / drag), and a lighter one that follows the mouse
   s += `<g class="c-hl"><line class="c-hl-line" y1="${T}" y2="${T + ih}"/>` +
        keys.map(k => `<circle class="c-hl-dot c-${k}" r="4.5"/>`).join('') + `</g>`;
+  s += `<g class="c-hv" visibility="hidden"><line class="c-hv-line" y1="${T}" y2="${T + ih}"/>` +
+       keys.map(k => `<circle class="c-hv-dot c-${k}" r="3.5"/>`).join('') + `</g>`;
   s += `<rect class="c-hit" x="0" y="0" width="${W}" height="${H}"/>`;
   s += `</svg>`;
 
@@ -67,12 +69,46 @@ export function buildChart(data, { currentIdx, axisFmt, monthFmt, wide = false, 
       line.setAttribute('x1', x(i)); line.setAttribute('x2', x(i));
       svgEl.querySelectorAll('.c-hl-dot').forEach((dot, j) => { dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(d[keys[j]])); });
     },
+    /** Mark the month under the mouse (null hides it); returns where it is, as a share of the width. */
+    hover(svgEl, i) {
+      const g = svgEl.querySelector('.c-hv');
+      if (i == null) { g.setAttribute('visibility', 'hidden'); return null; }
+      g.setAttribute('visibility', 'visible');
+      const line = g.querySelector('.c-hv-line');
+      line.setAttribute('x1', x(i)); line.setAttribute('x2', x(i));
+      g.querySelectorAll('.c-hv-dot').forEach((dot, j) => { dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(data[i][keys[j]])); });
+      return x(i) / W;
+    },
   };
 }
 
-/** Tap or drag on a drawn chart to pick a month: calls onSelect(index). */
-export function attachChart(svgEl, ctl, onSelect) {
+/**
+ * Tap or drag on a drawn chart to pick a month: calls onSelect(index).
+ * With a mouse, `tip(index)` (HTML) shows beside the month under the pointer, before any click.
+ */
+export function attachChart(svgEl, ctl, onSelect, { tip } = {}) {
   const pick = ev => onSelect(ctl.indexAt(svgEl, ev.clientX));
   svgEl.addEventListener('pointerdown', pick);
   svgEl.addEventListener('pointermove', ev => { if (ev.buttons || ev.pointerType === 'touch') pick(ev); });
+  if (!tip) return;
+  const box = svgEl.parentElement;
+  let el = null, shown = -1;
+  const hide = () => { ctl.hover(svgEl, null); el?.classList.remove('show'); shown = -1; };
+  svgEl.addEventListener('pointermove', ev => {
+    if (ev.pointerType !== 'mouse') return;
+    const i = ctl.indexAt(svgEl, ev.clientX);
+    if (i === shown) return;
+    shown = i;
+    const at = ctl.hover(svgEl, i);
+    if (!el) { el = document.createElement('div'); el.className = 'c-tip'; el.setAttribute('aria-hidden', 'true'); box.append(el); }
+    el.innerHTML = tip(i);
+    el.classList.add('show');
+    // beside the month, on whichever side has room
+    const sv = svgEl.getBoundingClientRect(), bx = box.getBoundingClientRect();
+    const px = sv.left - bx.left + at * sv.width;
+    const right = at < 0.6;
+    el.style.left = right ? `${px + 12}px` : '';
+    el.style.right = right ? '' : `${bx.width - px + 12}px`;
+  });
+  svgEl.addEventListener('pointerleave', hide);
 }

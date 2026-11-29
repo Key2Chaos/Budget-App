@@ -123,7 +123,8 @@ No backend, no account. All data lives on the device in IndexedDB.
 - **Notice period**: the Contracts warning counts down to the last day you can give notice, not the
   end date.
 - **Overview**: this month's income, spending and what's left over. Also a chart over 6M, 1Y, 2Y or
-  All with a 3-month forecast (tap or drag to read any month), payments due in the next 14 days, and
+  All with a 3-month forecast (tap or drag to read any month; on a computer, point at a month to see its
+  income, expenses and net), payments due in the next 14 days, and
   spending by category.
 - **Tags**: free-form tags on any entry (e.g. `work`, `shared`, `tax-deductible`). Tap tag chips to
   filter. Picking several shows entries with *all* of them. The filter applies to the Overview totals,

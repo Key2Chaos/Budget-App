@@ -8,6 +8,7 @@ import { normalizeEntry, normalizeTags, cleanTag } from './schema.js';
 import { STARTER_TAGS, canonicalLabel, categoryOptions, methodOptions, state, $, esc, uid, money, fmtDate, toast, allTags, saveSettings, sheet, closeSheet, newGroup,
   FORECAST_MONTHS, compactMoney, monthShort, monthLong, monthYear, wideScreen } from './core.js';
 import { buildChart, attachChart } from './chart.js';
+import { chartTip } from './view-overview.js';
 import { pickGroup } from './picker.js';
 import { movePayments, mergeGroups, removeEmptyGroups, removedNote } from './groups.js';
 import { reload } from './render.js';
@@ -237,7 +238,7 @@ export function drawGroupChart(card, entry) {
       <div class="ro-grid"><span><i class="sw ${key}"></i>${money(d[key])}</span></div>`;
   };
   select(currentIdx);
-  attachChart(svg, ctl, select);
+  attachChart(svg, ctl, select, { tip: i => chartTip(data[i], i > currentIdx, [key]) });
   // Average over the whole months so far (not this one, which is part estimate)
   const done = data.slice(0, currentIdx);
   const avg = done.length ? done.reduce((n, d) => n + d[key], 0) / done.length : null;

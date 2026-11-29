@@ -348,7 +348,15 @@ export function renderOverview() {
   const svg = $('.chart-svg', view);
   const select = i => { state.sel = i; chartCtl.highlight(svg, i); updateReadout(currentIdx); };
   select(state.sel);
-  attachChart(svg, chartCtl, select);
+  attachChart(svg, chartCtl, select, { tip: i => chartTip(chartData[i], i > currentIdx) });
+}
+
+/** What the mouse shows over a month of the chart (a click shows it below, with its payments). */
+export function chartTip(d, forecast, keys = ['income', 'expense']) {
+  const names = { income: 'Income', expense: 'Expenses' };
+  return `<div class="c-tip-month">${esc(monthLong.format(new Date(d.y, d.m, 1)))}${forecast ? ' <span>forecast</span>' : ''}</div>
+    ${keys.map(k => `<div class="c-tip-row"><i class="sw ${k}"></i>${names[k]}<b>${money(d[k])}</b></div>`).join('')}
+    ${keys.length > 1 ? `<div class="c-tip-row c-tip-net">Net<b class="${d.net >= 0 ? 'pos' : 'neg'}">${money(d.net)}</b></div>` : ''}`;
 }
 
 // Wide screens: cards marked data-col="side" go in a narrower right-hand column. On a phone the
