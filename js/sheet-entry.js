@@ -338,9 +338,30 @@ export function payRow(p, type = 'expense') {
   </div>`;
 }
 
-export function openSheet(entry = null, tab = 'summary') {
+/**
+ * A new payee group set up like `entry`: same type, amount and how often, category, method, tags,
+ * share and how it's paid, starting today. Its payments, payees, contract and dates aren't copied.
+ */
+export function duplicateDraft(entry) {
+  const today = C.todayISO();
+  const period = C.periodOn(entry, today) || C.sortedPrices(entry)[0] || {};
+  const frequency = entry.frequency === 'once' ? 'once' : period.frequency || entry.frequency;
+  const once = frequency === 'once';
+  return {
+    type: entry.type, name: `${entry.name} (copy)`, category: entry.category, method: entry.method,
+    tags: [...(entry.tags || [])], share: entry.share ?? 100, manual: !!entry.manual, variable: !!entry.variable,
+    noForecast: !!entry.noForecast, notes: entry.notes || '', noticeDays: once ? null : entry.noticeDays ?? null,
+    frequency, startDate: today,
+    prices: [{ from: today, amount: period.amount ?? '', frequency }],
+  };
+}
+
+/** Logs longer than this show the newest ones, with "Show all". */
+export const PAY_LOG_SHOWN = 12;
+
+export function openSheet(entry = null, tab = 'summary', draft = null) {
   const isNew = !entry;
-  const e = entry || { type: 'expense', frequency: 'monthly', startDate: C.todayISO(), prices: [{ from: C.todayISO(), amount: '' }] };
+  const e = entry || draft || { type: 'expense', frequency: 'monthly', startDate: C.todayISO(), prices: [{ from: C.todayISO(), amount: '' }] };
   const all = C.sortedPrices(e);
   const prices = e.frequency === 'once' ? all.slice(0, 1) : all; // a one-off only ever uses its first amount
 
@@ -348,7 +369,7 @@ export function openSheet(entry = null, tab = 'summary') {
   <form id="entryForm" class="${isNew ? '' : 'tabbed'}" novalidate>
     <div class="sheet-head">
       <button type="button" class="link" data-close>Cancel</button>
-      <h2 tabindex="-1" autofocus>${isNew ? 'New payee group' : 'Edit payee group'}</h2>
+      <h2 tabindex="-1" autofocus>${draft ? 'Copy of payee group' : isNew ? 'New payee group' : 'Edit payee group'}</h2>
       <button type="submit" class="link strong">Save</button>
     </div>
     <div class="sheet-body">
@@ -367,7 +388,7 @@ export function openSheet(entry = null, tab = 'summary') {
         <label class="field"><span>Name</span>
           <input name="name" placeholder="e.g. Netflix, Rent, Salary" value="${esc(e.name)}" autocomplete="off" enterkeyhint="next"></label>
         ${isNew ? `<label class="field"><span class="lbl-amount">Amount</span>
-          <input name="amount" inputmode="decimal" placeholder="0.00" value="" enterkeyhint="done"></label>` : ''}
+          <input name="amount" inputmode="decimal" placeholder="0.00" value="${Number.isFinite(e.prices?.[0]?.amount) ? e.prices[0].amount.toFixed(2) : ''}" enterkeyhint="done"></label>` : ''}
         ${isNew ? `<label class="field"><span>How often</span>
           <select name="frequency">${Object.entries(C.FREQ).map(([k, f]) =>
             `<option value="${k}" ${e.frequency === k ? 'selected' : ''}>${f.label}</option>`).join('')}</select></label>` : ''}
@@ -448,13 +469,16 @@ export function openSheet(entry = null, tab = 'summary') {
           <textarea name="notes" rows="3" placeholder="Account number, renewal terms…">${esc(e.notes)}</textarea></label>
       </section>
 
-      ${isNew ? '' : `<button type="button" class="btn" data-merge-group>Merge into another payee group…</button>
+      ${isNew ? '' : `<button type="button" class="btn" data-duplicate>Duplicate payee group</button>
+        <button type="button" class="btn" data-merge-group>Merge into another payee group…</button>
         <button type="button" class="btn danger-btn" data-delete>Delete payee group</button>`}
       </div>
 
       ${isNew ? '' : `<div class="tab-panel ${tab === 'transactions' ? 'on' : ''}" data-panel="transactions" role="tabpanel">
         <div class="group-title">Payments made</div>
-        <section class="card form" id="payments">${C.paymentsOf(e).reverse().map(p => payRow(p, e.type)).join('')}</section>
+        <section class="card form" id="payments">${C.paymentsOf(e).reverse().map((p, i) =>
+          i < PAY_LOG_SHOWN ? payRow(p, e.type) : payRow(p, e.type).replace('class="field pay-row', 'class="field pay-row older')).join('')}</section>
+        ${C.paymentsOf(e).length > PAY_LOG_SHOWN ? `<button type="button" class="link add-price" data-show-all-pays>Show all ${C.paymentsOf(e).length} payments</button>` : ''}
         <button type="button" class="link add-price" data-add-payment>+ Log payment</button>
         <p class="fine pad-x">Newest first. A minus amount is <span class="expense-only">a credit or refund</span><span
           class="income-only">money you paid back</span> — type “-” or tap ±. Changes here are kept when you tap Save.</p>
@@ -600,6 +624,14 @@ export function openSheet(entry = null, tab = 'summary') {
       input.value = v.startsWith('-') ? v.slice(1) : `-${v}`;
       syncPaySign(row);
     }
+    else if (ev.target.closest('[data-show-all-pays]')) {
+      $('#payments', form).classList.add('show-all');
+      ev.target.closest('[data-show-all-pays]').remove();
+    }
+    else if (ev.target.closest('[data-duplicate]')) {
+      if (form._snap !== formSnap(form) && !confirm(`Discard your changes to “${entry.name}”?`)) return;
+      openSheet(null, 'summary', duplicateDraft(state.entries.find(x => x.id === entry.id) || entry));
+    }
     else if (ev.target.closest('[data-delete]')) deleteEntry(entry);
     else if (ev.target.closest('[data-merge-group]')) mergeGroup(entry);
   });
@@ -620,7 +652,7 @@ export function openSheet(entry = null, tab = 'summary') {
   markOpenRow();
   sheet.scrollTop = 0;
   form._snap = formSnap(form); // to tell later whether anything was changed
-  if (isNew) setTimeout(() => form.name.focus(), 350);
+  if (isNew) setTimeout(() => { form.name.focus(); if (draft) form.name.select(); }, 350);
 }
 
 /** Is group `id` open in the side panel with changes not saved yet? */

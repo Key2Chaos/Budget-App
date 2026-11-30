@@ -196,3 +196,54 @@ test('a group’s Summary has its own chart: one line, range buttons, tap for a 
   await editEntry(page, 'Salary');
   await expect(page.locator('#sheet .group-chart .c-line.c-income').first()).toBeVisible();
 });
+
+test('duplicate: a copy starts today with the same settings, but none of the payments', async ({ page }) => {
+  await openWithSample(page);
+  await editEntry(page, 'Netflix');
+  await page.fill('[name=notes]', 'unsaved change');
+  page.answers.push(false);                                                 // keep editing: nothing happens
+  await page.locator('[data-duplicate]').click();
+  await expect(page.locator('#sheet h2')).toHaveText('Edit payee group');
+  await page.locator('[data-duplicate]').click();                           // confirm: discard and copy
+  await expect(page.locator('#sheet h2')).toHaveText('Copy of payee group');
+  await expect(page.locator('#sheet [name=name]')).toHaveValue('Netflix (copy)');
+  await expect(page.locator('#sheet [name=amount]')).not.toHaveValue('');
+  await expect(page.locator('#sheet [name=category]')).toHaveValue('Subscriptions');
+  await expect(page.locator('#sheet [name=notes]')).not.toHaveValue('unsaved change');
+  await expect(page.locator('#tagChips')).toContainText('#shared');
+  await expect(page.locator('#sheet [data-page]')).toHaveCount(0);           // a new group: no Transactions page yet
+  await page.fill('[name=name]', 'Disney+');
+  await save(page);
+  await tab(page, 'entries');
+  await expect(row(page, 'Disney+')).toContainText('Subscriptions');
+  await expect(row(page, 'Disney+')).toContainText('#shared');
+  await expect(row(page, 'Netflix')).toBeVisible();
+  await editEntry(page, 'Disney+');
+  await sheetPage(page, 'transactions');
+  await expect(page.locator('#payments .pay-row')).toHaveCount(0);
+});
+
+test('long payment logs show the newest 12, with Show all', async ({ page }) => {
+  await openWithSample(page);
+  await editEntry(page, 'Water');
+  await sheetPage(page, 'transactions');
+  const n = await page.locator('#payments .pay-row').count();
+  for (let i = n; i < 14; i++) {
+    await page.locator('[data-add-payment]').click();
+    await page.locator('#payments .pay-row').first().locator('[name=payamount]').fill(String(50 + i));
+  }
+  await save(page);
+  await editEntry(page, 'Water');
+  await sheetPage(page, 'transactions');
+  const rows = page.locator('#payments .pay-row');
+  await expect(rows).toHaveCount(14);
+  await expect(rows.nth(11)).toBeVisible();
+  await expect(rows.nth(12)).toBeHidden();
+  await page.getByRole('button', { name: 'Show all 14 payments' }).click();
+  await expect(rows.nth(13)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  await save(page);                                                         // the hidden ones were kept all along
+  await editEntry(page, 'Water');
+  await sheetPage(page, 'transactions');
+  await expect(rows).toHaveCount(14);
+});
