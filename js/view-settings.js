@@ -62,6 +62,10 @@ export async function renderSettings() {
         <div class="row-main"><div class="row-title accent">Export spreadsheet (CSV)</div>
         <div class="row-sub">Groups, payments (with payee, account and method), monthly totals${(state.settings.payees || []).length ? ' and payees' : ''} — opens in Excel or Numbers</div></div>
       </button>
+      <button class="row" data-action="export-calendar">
+        <div class="row-main"><div class="row-title accent">Add to Calendar</div>
+        <div class="row-sub">Contract end and notice dates, and bills paid quarterly or less often, with a reminder before each</div></div>
+      </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </section>
     <p class="fine pad-x">${state.entries.length} payee groups · Last backup: ${state.settings.lastBackup ? fmtDate(localDay(state.settings.lastBackup)) : 'never'}.

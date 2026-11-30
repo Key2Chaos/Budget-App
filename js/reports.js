@@ -165,6 +165,70 @@ export function setAside(entries, today = C.todayISO(), days = 60) {
   return { bills, soon, perMonth: sum(bills, 'perMonth'), byNow: sum(bills, 'byNow'), soonTotal: sum(soon, 'amount'), days };
 }
 
+// ---------- Calendar (.ics) ----------
+
+/**
+ * Dates worth a calendar reminder: each contract's notice deadline and end date still ahead, and the
+ * next payment of each bill paid quarterly or less often (plus one-off payments not made yet).
+ * `money` and `date` write an amount and a date. Sorted by date.
+ */
+export function calendarEvents(entries, today = C.todayISO(), { money = n => n.toFixed(2), date = d => d } = {}) {
+  const out = [];
+  for (const e of entries) {
+    if (e.partOf || e.frequency === 'once' || !e.contractEnd || (e.endDate && e.endDate < today)) continue;
+    const notice = C.noticeBy(e);
+    if (notice && notice >= today) {
+      out.push({ id: `${e.id}-notice`, date: notice, alarm: 7, title: `Give notice: ${e.name}`,
+        text: `Notice needed: ${e.noticeDays} days before the contract ends on ${date(e.contractEnd)}.` });
+    }
+    if (e.contractEnd >= today) {
+      out.push({ id: `${e.id}-end`, date: e.contractEnd, alarm: 7, title: `${e.name} contract ends`,
+        text: e.endsAtExpiry ? 'It stops then.' : 'It rolls over after this unless you cancel or switch.' });
+    }
+  }
+  const { bills, soon } = setAside(entries, today, 366);
+  for (const b of [...bills, ...soon.filter(x => x.once)]) {
+    out.push({ id: `${b.e.id}-due-${b.due}`, date: b.due, alarm: 3, title: `${b.e.name} due · ${money(b.amount)}`,
+      text: b.once ? 'One-off payment.' : `${C.FREQ[C.freqOn(b.e, today)].label} bill${C.shareOf(b.e) < 1 ? ' (your share)' : ''}.` });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+}
+
+/** Text for an .ics value: backslash, comma, semicolon and new lines escaped. */
+const icsText = s => String(s).replace(/[\\,;]/g, m => `\\${m}`).replace(/\r?\n/g, '\\n');
+/** Lines over 75 bytes are folded onto the next line, starting with a space (RFC 5545). */
+function icsFold(line) {
+  const parts = [];
+  let cur = '', bytes = 0;
+  for (const ch of line) {
+    const n = new TextEncoder().encode(ch).length;
+    if (bytes + n > (parts.length ? 74 : 75)) { parts.push(cur); cur = ''; bytes = 0; }
+    cur += ch; bytes += n;
+  }
+  parts.push(cur);
+  return parts.join('\r\n ');
+}
+
+/** An .ics calendar of all-day events, each with a reminder `alarm` days before at 9am. */
+export function toICS(events, stamp = new Date()) {
+  const day = d => d.replaceAll('-', '');
+  const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Budget app//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  for (const ev of events) {
+    lines.push('BEGIN:VEVENT', `UID:${ev.id}@budget-app`, `DTSTAMP:${dtstamp}`,
+      `DTSTART;VALUE=DATE:${day(ev.date)}`, `DTEND;VALUE=DATE:${day(C.addDaysISO(ev.date, 1))}`,
+      `SUMMARY:${icsText(ev.title)}`, ...(ev.text ? [`DESCRIPTION:${icsText(ev.text)}`] : []), 'TRANSP:TRANSPARENT');
+    if (ev.alarm) {
+      // all-day events start at midnight: 15 hours before the day after is 9am, `alarm` days ahead
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(ev.title)}`,
+        `TRIGGER:-P${ev.alarm - 1}DT15H`, 'END:VALARM');
+    }
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.map(icsFold).join('\r\n') + '\r\n';
+}
+
 const signedAmount = (e, d) => (e.type === 'income' ? 1 : -1) * C.shareOf(e) * C.estimateOn(e, d);
 
 // ---------- Spreadsheet (CSV) export ----------

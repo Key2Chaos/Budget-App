@@ -403,6 +403,41 @@ test('set aside: bills not paid monthly, a month and by now; big ones due in the
   assert.equal(skipped.soon.length, 0);
 });
 
+test('calendar: contract and notice dates ahead, big bills, and a valid .ics file', () => {
+  const today = '2026-11-21';
+  const mk = (id, name, frequency, startDate, amount, extra = {}) =>
+    ({ id, type: 'expense', name, frequency, startDate, prices: [{ from: startDate, amount }], payments: [], ...extra });
+  const entries = [
+    mk('ph', 'Phone, mobile; plan', 'monthly', '2025-01-10', 50, { contractEnd: '2027-01-10', noticeDays: 30 }),
+    mk('bb', 'Broadband', 'monthly', '2025-01-02', 70, { contractEnd: '2026-12-01', noticeDays: 30, endsAtExpiry: true }), // notice date passed
+    mk('old', 'Old gym', 'monthly', '2024-01-01', 40, { contractEnd: '2027-01-01', endDate: '2026-06-01' }),       // cancelled
+    mk('rego', 'Car rego', 'yearly', '2026-01-15', 780, { share: 50 }),
+    mk('nf', 'Netflix', 'monthly', '2025-01-04', 16),                                                            // nothing to add
+  ];
+  const ev = R.calendarEvents(entries, today, { money: n => `$${n.toFixed(2)}`, date: d => `<${d}>` });
+  assert.deepEqual(ev.map(e => [e.date, e.title]), [
+    ['2026-12-01', 'Broadband contract ends'],
+    ['2026-12-11', 'Give notice: Phone, mobile; plan'],
+    ['2027-01-10', 'Phone, mobile; plan contract ends'],
+    ['2027-01-15', 'Car rego due · $390.00'],
+  ]);
+  assert.equal(ev[1].text, 'Notice needed: 30 days before the contract ends on <2027-01-10>.');
+  assert.equal(ev[0].text, 'It stops then.');
+  assert.equal(ev[3].text, 'Yearly bill (your share).');
+
+  const ics = R.toICS([...ev, { id: 'long', date: '2027-02-01', title: 'é'.repeat(60) }], new Date('2026-11-21T00:00:00Z'));
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
+  assert.ok(!/[^\r]\n/.test(ics), 'every line ends in CRLF');
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 5);
+  assert.ok(ics.includes('SUMMARY:Give notice: Phone\\, mobile\\; plan\r\n'), 'commas and semicolons escaped');
+  assert.ok(ics.includes('DTSTART;VALUE=DATE:20261211\r\nDTEND;VALUE=DATE:20261212\r\n'));
+  assert.ok(ics.includes('TRIGGER:-P6DT15H'), 'a week before, at 9am');
+  assert.ok(ics.includes('TRIGGER:-P2DT15H'), 'bills: 3 days before');
+  for (const line of ics.split('\r\n')) assert.ok(new TextEncoder().encode(line).length <= 75, `folded: ${line}`);
+  assert.ok(ics.includes('\r\n é'), 'long lines continue on the next with a space');
+  assert.deepEqual(R.calendarEvents([], today), []);
+});
+
 test('until payday: next pay date, overdue manual payments included', () => {
   const { entries } = reportData();
   const pd = R.untilPayday(entries, '2026-11-21');

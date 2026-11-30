@@ -54,3 +54,16 @@ test('spreadsheet export: three CSV files with headers', async ({ page }) => {
   expect(byName['budget-payments-2026-11-21.csv']).toMatch(/^﻿Date,Name,Type/);
   expect(byName['budget-monthly-totals-2026-11-21.csv']).toMatch(/^﻿Month,Income,Expenses,Net\r\n2024-12,/);
 });
+
+test('Add to Calendar downloads the contract dates and big bills as an .ics file', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'settings');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=export-calendar]').click()]);
+  expect(dl.suggestedFilename()).toMatch(/^budget-dates-\d{4}-\d{2}-\d{2}\.ics$/);
+  const ics = readFileSync(await dl.path(), 'utf8');
+  expect(ics).toContain('BEGIN:VCALENDAR');
+  expect(ics).toContain('SUMMARY:Give notice: Phone contract');
+  expect(ics).toContain('SUMMARY:Phone contract contract ends');
+  expect(ics).toMatch(/SUMMARY:Water due · /);
+  await expect(page.getByText(/dates? for your calendar/)).toBeVisible();
+});
