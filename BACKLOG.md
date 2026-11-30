@@ -11,8 +11,6 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 |---|------|------|-----|
 | 1 | **Groups, next steps** ([docs/DESIGN.md](docs/DESIGN.md) section 8): choose a payee and account for payments logged by hand; archive groups and accounts; "Where it goes" by payee, account or method; Balance now as the total of chosen accounts | M | The parts of the design not built in the first round |
 | 3 | **Add to Calendar.** Export contract end and notice dates (and optionally big yearly bills) as a calendar file, with an alert before each | S | Reminders that work offline, with no server |
-| 4 | **Duplicate entry.** A "Duplicate" button in the edit sheet | S | Faster to add similar bills |
-| 5 | **Shorter payment logs.** Show the latest 12 payments with "Show all", newest first | S | Long logs make the edit sheet very long after a year or two |
 
 ## Soon
 
@@ -45,6 +43,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | Date | Item |
 |------|------|
+| 2026-11-30 | **Duplicate payee group** (set up the same way, starting today, without its payments) and **shorter payment logs** (the newest 12, with *Show all*) |
 | 2026-11-30 | **Set aside** on the Overview: what to put aside a month for bills paid quarterly or less often, how much by now, and what's due in the next 60 days |
 | 2026-11-30 | **Edit in place** (D7): category, amount and tags in the Payee groups table on a computer, with Undo; a new amount applies from today |
 | 2026-11-30 | **Skip a payment** (from *To pay* or a payee group's Summary), with Undo: not due, forecast or counted until payday |

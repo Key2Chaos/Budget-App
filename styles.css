@@ -354,6 +354,7 @@ form.is-variable #prices .icon-btn { order: 4; flex: none; }
 .pay-kind { display: none; flex: 1 0 100%; order: 10; margin-top: -4px; font-size: 12px; font-weight: 600; color: var(--pos); }
 .pay-row.credit .pay-kind { display: block; }
 .pay-row.credit input[name=payamount] { color: var(--pos); }
+#payments:not(.show-all) .pay-row.older { display: none; }
 .icon-btn.small.pay-flip { color: var(--muted); font-size: 17px; font-weight: 600; }
 .income-only { display: none; }
 form.is-income .income-only { display: inline; }

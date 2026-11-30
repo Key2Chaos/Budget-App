@@ -19,6 +19,9 @@ No backend, no account. All data lives on the device in IndexedDB.
   - **Merge into another group…** (on a group's Summary page) moves all of a group's payments,
     payees and budget into another group and removes it. Use it when the same company ended up in
     two groups.
+  - **Duplicate payee group** (on the Summary page) starts a new group set up the same way: type,
+    amount and how often, category, method, tags, share and notes, starting today. Its payments,
+    payees and contract dates aren't copied. Handy for a second similar bill.
   - **Empty groups tidy themselves up.** When a move or merge leaves a group the app made (on an
     import, or by typing a name in the picker) with no payments and no payees, it's removed. Groups
     you set up yourself, like a monthly bill, always stay. Merging two payees puts all their
@@ -253,6 +256,7 @@ No backend, no account. All data lives on the device in IndexedDB.
   - **Entry pages:** an existing entry opens on **Summary** (a month, last 12 months, payments,
     next due, plus its settings), with **Transactions** (the payment log) and **Accounts** (totals per
     bank account, and the payees it's made of) as separate pages. Save keeps changes from all three.
+    The payment log shows the newest 12 payments, with *Show all* for the rest.
   - **New entry from any transaction:** the dropdown's *+ New entry* creates one for that payee, and
     takes their other undecided transactions with it. It becomes a recurring entry if the payee looks
     recurring, otherwise *No set schedule*, even with one transaction, so their later
