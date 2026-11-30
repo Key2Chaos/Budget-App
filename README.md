@@ -278,6 +278,11 @@ No backend, no account. All data lives on the device in IndexedDB.
     a subscription that's since stopped doesn't count.
 - **Spreadsheet export** (Settings → Export spreadsheet): three CSV files (entries, payments and
   monthly totals) for Excel or Numbers.
+- **Add to Calendar** (Settings): one calendar file with each contract's notice deadline and end date
+  still ahead, and the next payment of each bill paid quarterly or less often (and one-offs not paid
+  yet), as all-day events. Each has a reminder at 9am, a week before for contract dates and 3 days
+  before for bills. On an iPhone it opens the share sheet; on a computer it downloads, and opening
+  the file adds the events. Export it again after changes: it's a copy, not a live link.
 - **Backup**: export to the iOS share sheet, then "Save to Files" → iCloud Drive. Import merges a
   backup file back in.
 - Works offline, supports dark mode, and respects the iPhone notch and home-indicator areas.

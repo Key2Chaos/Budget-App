@@ -19,7 +19,7 @@ import { openTidy } from './sheet-tidy.js';
 import { sweepEmptyGroups, removedNote } from './groups.js';
 import * as Bank from './bank.js';
 import { initShortcuts, openShortcuts } from './shortcuts.js';
-import { exportBackup, exportCSV, importBackup, sampleEntries } from './backup.js';
+import { exportBackup, exportCSV, exportCalendar, importBackup, sampleEntries } from './backup.js';
 
 /** Change one group, save it and say what happened. */
 async function updateGroup(id, change, message) {
@@ -82,6 +82,7 @@ const actions = {
   'undo-last-import': undoLastImport,
   period: async t => { state.settings.period = t.dataset.period; await saveSettings(); render(); },
   'export-csv': exportCSV,
+  'export-calendar': exportCalendar,
   'mark-paid': async t => {
     const e = state.entries.find(x => x.id === t.dataset.id);
     const due = t.dataset.due;

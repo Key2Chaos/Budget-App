@@ -5,7 +5,7 @@ import * as R from './reports.js';
 import * as Bank from './bank.js';
 import * as M from './model.js';
 import { migrateBackup, buildBackup, normalizeEntry } from './schema.js';
-import { METHODS, FORECAST_MONTHS, state, uid, fmtCache, toast, saveSettings, sheet } from './core.js';
+import { METHODS, FORECAST_MONTHS, state, uid, fmtCache, toast, saveSettings, sheet, money, fmtDate } from './core.js';
 import { reload, render } from './render.js';
 
 // ---------- Backup ----------
@@ -68,6 +68,28 @@ export async function exportCSV() {
   } else {
     downloadAll();
   }
+}
+
+/**
+ * Contract end and notice dates, and bills paid quarterly or less often, as a calendar file with a
+ * reminder before each. Phones get the share sheet (like a backup); computers download it, and
+ * opening the file adds the events to Calendar.
+ */
+export async function exportCalendar() {
+  const events = R.calendarEvents(state.entries, C.todayISO(), { money, date: fmtDate });
+  if (!events.length) { toast('No contract dates, or bills paid quarterly or less often, to add'); return; }
+  const name = `budget-dates-${C.todayISO()}.ics`;
+  const file = new File([R.toICS(events)], name, { type: 'text/calendar' });
+  const download = () => {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  if (useShareSheet() && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Budget dates' }); }
+    catch (e) { if (e.name === 'AbortError') return; download(); }
+  } else download();
+  toast(`${events.length} date${events.length === 1 ? '' : 's'} for your calendar`);
 }
 
 export async function importBackup(file) {
