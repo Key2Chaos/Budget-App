@@ -972,3 +972,16 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 0.5px s
   .tabbar button.active { background: var(--accent-tint); color: var(--accent-strong); }
   #toast { left: calc(50% + var(--rail-w) / 2); }
 }
+
+/* ---------- Help and What's new ---------- */
+.guide { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; }
+.guide li strong { display: block; }
+.guide li span, .guide-tips li { color: var(--muted); font-size: 15px; }
+.guide-tips { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.guide-tips strong { color: var(--text); }
+.news-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 4px 8px 4px 0; border-radius: 12px;
+  background: var(--accent-tint); }
+.news-open { flex: 1; text-align: left; border: 0; background: none; padding: 10px 14px; min-height: var(--tap); color: inherit; }
+.news-open strong { display: block; color: var(--accent-strong); }
+.news-open span { font-size: 14px; color: var(--muted); }
+.news-x { color: var(--muted); }

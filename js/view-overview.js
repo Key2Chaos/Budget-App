@@ -5,6 +5,7 @@ import { buildChart, attachChart } from './chart.js';
 import * as R from './reports.js';
 import * as M from './model.js';
 import { goalStatus } from './goals.js';
+import { NEWS, hasNews, guideList } from './help.js';
 import { backupDue, BACKUP_CHANGES, localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
 import { accountName } from './importer.js';
 import { accountOfPayment } from './sheet-entry.js';
@@ -23,7 +24,9 @@ export function renderOverview() {
         <p>Add your bills, subscriptions, contracts and income. You'll see your monthly budget and how it changes over time.</p>
         <button class="btn primary" data-action="add">Add your first payee group</button>
         <button class="btn" data-action="sample">Try it with sample data</button>
-      </div>`;
+      </div>
+      <div class="group-title">How it works</div>
+      <section class="card pad">${guideList()}</section>`;
     return;
   }
 
@@ -35,8 +38,12 @@ export function renderOverview() {
       <strong>Back up your data</strong><span>${due.days === null ? 'Your budget lives only on this device. Save a copy to iCloud Drive.'
         : `${due.changes >= BACKUP_CHANGES ? `${due.changes} changes` : `${due.days} days`} since your last backup. Save a copy to iCloud Drive.`}</span></button>` : '';
 
+  const newsBanner = hasNews() ? `<div class="news-banner">
+      <button type="button" class="news-open" data-action="open-news"><strong>What’s new</strong><span>${esc(NEWS[0].items.slice(0, 3).map(([t]) => t).join(' · '))} and more</span></button>
+      <button type="button" class="icon-btn small news-x" data-action="dismiss-news" aria-label="Dismiss what’s new">×</button>
+    </div>` : '';
   if (!entries.length) {
-    view.innerHTML = `${backupBanner}${tagBar()}<p class="empty-small">Nothing has all of these tags.</p>`;
+    view.innerHTML = `${newsBanner}${backupBanner}${tagBar()}<p class="empty-small">Nothing has all of these tags.</p>`;
     return;
   }
   const cur = C.monthTotals(entries, now.getFullYear(), now.getMonth());
@@ -206,6 +213,7 @@ export function renderOverview() {
   const filterNote = state.tags.length ? `<p class="fine">Showing only payee groups and payments tagged ${state.tags.map(t => '#' + esc(t)).join(' + ')}.</p>` : '';
 
   view.innerHTML = `
+    ${newsBanner}
     ${backupBanner}
     ${tagBar()}
     ${filterNote}

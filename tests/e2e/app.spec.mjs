@@ -164,3 +164,32 @@ test('a tablet gets a side rail instead of the bottom tabs', async ({ page }) =>
   await expect(page.locator('.tabbar [data-tab=payees]')).toBeHidden();             // the computer's extra pages stay in Settings
   await expectNoHorizontalScroll(page);
 });
+
+test('help: the empty Overview explains how it works, and What’s new shows once after an update', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.guide li')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await expect(page.locator('.news-banner')).toHaveCount(0);                        // a new install: nothing is "new"
+
+  // someone who had the app before this update
+  await page.evaluate(() => new Promise(resolve => {
+    const req = indexedDB.open('budget-pwa', 1);
+    req.onsuccess = () => {
+      const st = req.result.transaction('settings', 'readwrite').objectStore('settings');
+      st.get('settings').onsuccess = e => { const s = e.target.result; delete s.newsSeen; st.put(s, 'settings').onsuccess = resolve; };
+    };
+  }));
+  await page.reload();
+  await expect(page.locator('.news-banner')).toContainText('Savings goals');
+  await page.locator('[data-action=open-news]').click();
+  await expect(page.locator('#news .row')).toHaveCount(9);
+  await page.locator('#news [data-close]').click();
+  await expect(page.locator('.news-banner')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.summary')).toBeVisible();
+  await expect(page.locator('.news-banner')).toHaveCount(0);
+
+  await tab(page, 'settings');
+  await page.locator('[data-action=open-help]').click();
+  await expect(page.locator('#help .guide li')).toHaveCount(4);
+});

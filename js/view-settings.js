@@ -136,6 +136,20 @@ export async function renderSettings() {
     <p class="fine pad-x">Download a CSV from your bank's website or app first. The file is read on this device only.
       To name a payee, tap <strong>Name</strong> next to it when importing, or open <strong>Payees</strong>.</p>
 
+    <div class="group-title">Help</div>
+    <section class="card list">
+      <button class="row" data-action="open-help">
+        <div class="row-main"><div class="row-title">How it works</div>
+        <div class="row-sub">A short guide, and what the words mean</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <button class="row" data-action="open-news">
+        <div class="row-main"><div class="row-title">What’s new</div>
+        <div class="row-sub">The latest changes to the app</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+    </section>
+
     <div class="group-title">Storage</div>
     <section class="card list">
       <div class="row static">

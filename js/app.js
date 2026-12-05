@@ -14,6 +14,7 @@ import { manageBudgets } from './sheet-budgets.js';
 import { manageGoals } from './sheet-goals.js';
 import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport, refreshFromUp } from './importer.js';
 import { openUp } from './sheet-up.js';
+import { openHelp, openNews, dismissNews, markNewsSeenIfNew } from './help.js';
 import { openManage } from './sheet-labels.js';
 import { openAccounts } from './sheet-accounts.js';
 import { openPayees } from './sheet-payees.js';
@@ -84,6 +85,9 @@ const actions = {
   'open-payees': () => openPayees(),
   'open-tidy': () => openTidy(),
   'open-up': () => openUp(),
+  'open-help': () => openHelp(),
+  'open-news': () => openNews(),
+  'dismiss-news': async () => { await dismissNews(); render(); },
   'up-refresh': () => refreshFromUp(),
   'forget-rules': forgetRules,
   'undo-imports': openUndoImports,
@@ -243,6 +247,7 @@ panelScreen.addEventListener('change', () => { if (panelOpen() && !panelScreen.m
   }
   // Empty groups that moves before this version left behind
   const swept = await sweepEmptyGroups().catch(() => []);
+  await markNewsSeenIfNew(); // a new install has no news to show
   render();
   if (swept.length) toast(`Tidied up${removedNote(swept)}`);
   // Ask the browser not to evict our data (granted automatically for Home Screen apps on iOS).
