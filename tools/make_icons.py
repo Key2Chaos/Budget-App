@@ -3,7 +3,7 @@ iOS needs PNG for apple-touch-icon; it applies its own rounded mask, so these ar
 import os, struct, zlib
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'icons')
-TOP, BOTTOM = (0x7B, 0x61, 0xFF), (0x58, 0x56, 0xD6)
+TOP, BOTTOM = (0x14, 0x8A, 0x6B), (0x0B, 0x6B, 0x53)  # Ledger brand green
 # Three rising bars, in a 0..1 unit square: (x0, y0, x1, y1)
 BARS = [(0.22, 0.56, 0.36, 0.78), (0.43, 0.42, 0.57, 0.78), (0.64, 0.24, 0.78, 0.78)]
 RADIUS = 0.035
