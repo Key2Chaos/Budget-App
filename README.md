@@ -178,10 +178,22 @@ No backend, no account. All data lives on the device in IndexedDB.
   period gone by). The ones due in the next 60 days are listed first, with one-offs not paid yet.
 - **Bank statement import** (Settings → Import bank statement): download a CSV from your bank and
   import it. Everything happens on the phone.
-  - **Recognised automatically:** CommBank files (credit card and transaction/savings accounts),
-    plus most files with a header row (Date / Amount or Debit & Credit / Description). When a file
+  - **Recognised automatically:** CommBank, NAB, Westpac, ANZ, ING and Up statements, plus most
+    files with a header row (Date / Amount or Debit & Credit / Description). When a file
     has both, *Transaction Date* is used rather than *Value Date*, and *Description* rather than
-    *Details*. Amounts marked **CR / DR** (e.g. `115.00 DR`) are read as money in / out.
+    *Details*. Amounts marked **CR / DR** (e.g. `115.00 DR`) are read as money in / out. Dates with
+    the month as a word ("18 Nov 26", as NAB writes them) and dates with a time after them are read too.
+  - **Which column is which?** A file the app doesn't recognise (but that has dates in it) asks you
+    to pick the date, description and amount columns (or money out and money in), and the balance if
+    there is one, with a preview of the first rows. Files laid out the same way are read like that
+    from then on, and backups keep the choice. *Columns: Change…* on any file in the review does the
+    same for a file that was read wrongly.
+  - **Up Bank, one tap** (Settings → Up Bank): paste a personal access token from the Up app (*Data
+    sharing*) once, then *Refresh from Up* brings in settled transactions since the last refresh (the
+    last 12 months the first time) as one statement per Up account, through the same review. Each
+    account is named after its Up account and gets its balance from Up. The token is kept in this
+    browser only (localStorage): never in the app's data or a backup, and sent only to
+    api.up.com.au. *Disconnect* forgets it.
   - **Dates:** day/month order is detected from the file. If the file could be read either way, you
     choose, with a preview.
   - **Matching** checks three things separately: the **name** (all or some of the entry's words), the
@@ -214,7 +226,8 @@ No backend, no account. All data lives on the device in IndexedDB.
     they've been moved or split), the entries it added (unless something else is logged on them) and any
     payee group the app made that it leaves empty, its ignored
     transactions and transfers, the payees it remembered, and the balance it set. Payments you'd logged
-    yourself go back to how they were. Repeat it to step back through the last 5 imports.
+    yourself go back to how they were. Repeat it to step back through the last 5 imports. Backups
+    keep these 5, so it still works after restoring one on a new device.
   - **Starting again:** Settings → *Undo bank imports* removes imported payments, the entries imports
     added (switch off any you want to keep), remembered matches and the ignored list. Payments you
     logged yourself, your payee names and "always ignore" / transfer payees are kept. *Forget remembered
@@ -284,12 +297,41 @@ No backend, no account. All data lives on the device in IndexedDB.
   before for bills. On an iPhone it opens the share sheet; on a computer it downloads, and opening
   the file adds the events. Export it again after changes: it's a copy, not a live link.
 - **Backup**: export to the iOS share sheet, then "Save to Files" → iCloud Drive. Import merges a
-  backup file back in.
+  backup file back in. The Overview reminds you after 30 days, or sooner after 50 changes (edits,
+  imports, payments; switching a view doesn't count). Settings shows how many since the last one.
+- **Savings goals** (Settings → Savings goals, or *Edit* on the Overview's card): a name, a target,
+  a date if there is one, and how much is saved so far: typed in, an account's balance from its newest
+  statement, or what's gone to a payee group since the goal began (its payments, or its schedule if
+  none are logged, e.g. a monthly transfer to savings). The Overview shows each goal's progress, what's
+  to go, and what to put away a month to reach it by its date. Delete has Undo; goals go in backups.
+- **This year vs last year**: *vs last year* under the Overview's chart draws each month's spending
+  beside the same month a year earlier (dotted), the readout and the hover tip give the difference,
+  and a list underneath shows the months (newest first) with the change and a total.
+- **Archive** a payee group (its Summary page) or an account (Accounts) you're done with: it leaves
+  the lists, pickers and "Balance now", and its payments still count in the months they were paid.
+  A payee group that's still running is ended today as well (with Undo). *Archived (n)* at the foot
+  of the list shows them, to open or unarchive.
+- **A payee and an account for payments logged by hand**: open one on Transactions and type who it
+  was paid to (an existing payee, by your name for it or the bank's, or a new one) and choose the
+  account. It then shows with them on Transactions, Payees and Accounts.
+- **Where it goes by payee, account or method** (as well as category, payee group and tag): each
+  payee group's amount is shared out by its payments in the period (or the year before, if none
+  yet), so the total still matches Expenses. Rows open their payments on Transactions (a *Payee*
+  filter appears there when one is set).
+- **Balance now from your accounts**: tick *In Balance now* on the accounts to add up (Accounts
+  page or sheet). *Until payday* then starts from their total, from each one's newest statement (or
+  Up), instead of a typed figure.
+- **Help** (Settings → Help, and on the empty Overview): how it works in four steps, and what the
+  words mean. **What's new** shows once after an update (a note at the top of the Overview), and is
+  in Settings → Help any time.
+- **Screen readers**: amounts are read as "minus $86.40", "plus" and "about", and the segmented
+  controls say which option is on.
 - Works offline, supports dark mode, and respects the iPhone notch and home-indicator areas.
 - **On a computer** (a window 900px or wider): the tabs move to a sidebar on the left, the Overview
   shows two columns (totals, chart and breakdowns on the left; payments due, budgets and payday on
-  the right), Groups and Settings use two columns, and the edit sheet is wider. A phone looks the same
-  as before.
+  the right), Groups and Settings use two columns, and the edit sheet is wider. Buttons fit their
+  text. A phone looks the same as before.
+- **On a tablet** (768–899px): a side rail with the four tabs instead of the bottom bar.
 
 ## Labelling guide
 
@@ -443,6 +485,11 @@ ask for the history to be rewritten if you also want it gone from old commits.
 | `js/shortcuts.js` | Keyboard shortcuts, their `?` list, and dropping a file anywhere to import it |
 | `js/sheet-entry.js` | The entry sheet (Summary, Transactions, Accounts), save and delete |
 | `js/sheet-budgets.js`, `js/sheet-labels.js` | The Budgets and Manage labels sheets |
+| `js/goals.js`, `js/sheet-goals.js` | Savings goals: progress (pure, tested) and their sheet |
+| `js/sheet-columns.js` | "Which column is which?" for statements the app doesn't recognise, and remembered layouts |
+| `js/up.js`, `js/sheet-up.js` | Up Bank's API (token kept in localStorage only) and Settings → Up Bank |
+| `js/help.js` | How it works, and What's new (add each release at the top of `NEWS`) |
+| `js/a11y.js` | Spoken signs on amounts and selected state on segmented controls, after anything is drawn |
 | `js/sheet-paytags.js` | Tag… on Transactions: tags on single payments |
 | `js/sheet-payment.js` | One payment, opened from Transactions: your note, your share, its tags, splitting it |
 | `js/importer.js` | Bank import screens: review, apply, undo (the pure logic is in `bank.js`) |
