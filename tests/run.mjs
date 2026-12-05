@@ -1201,3 +1201,34 @@ test('categories from well-known names; duplicates are the same name, not just t
   const { settings } = migrateBackup({ app: 'budget-pwa', version: SCHEMA_VERSION, entries: [], settings: { notSameGroups: [['a', 'b'], ['x'], 5] } });
   assert.deepEqual(settings.notSameGroups, [['a', 'b']]);
 });
+
+test('this year vs last year: each month beside the same month a year earlier', () => {
+  const e = normalizeEntry({ id: 'r', type: 'expense', name: 'Rent', frequency: 'monthly', startDate: '2025-01-01',
+    prices: [{ from: '2025-01-01', amount: 1000 }, { from: '2026-01-01', amount: 1100 }] });
+  const rows = R.yearOnYear([e], 2026, 0, 3);
+  assert.deepEqual(rows.map(r => [r.y, r.m, r.now, r.before]), [[2026, 0, 1100, 1000], [2026, 1, 1100, 1000], [2026, 2, 1100, 1000]]);
+  assert.equal(Math.round(rows[0].pct), 10);
+  assert.equal(R.yearOnYear([e], 2025, 0, 1)[0].pct, null, 'nothing a year earlier: no percentage');
+});
+
+test('Where it goes by account: a group shared out by its payments, adding up to its total', () => {
+  const e = { id: 'g', type: 'expense', name: 'Groceries', share: 100, payments: [
+    { id: '1', date: '2026-11-03', amount: 30, account: 'A' }, { id: '2', date: '2026-11-04', amount: 10, account: 'B' },
+    { id: '3', date: '2026-10-04', amount: 99, account: 'C' }] };
+  const bill = { id: 'b', type: 'expense', name: 'Rent', share: 100, payments: [{ id: '4', date: '2026-02-01', amount: 5, account: 'A' }] };
+  const none = { id: 'n', type: 'expense', name: 'Gym', share: 100, payments: [] };
+  const out = R.splitByPayments([e, bill, none], { amountOf: x => ({ g: 80, b: 50, n: 20 }[x.id]), keyOf: p => p.account,
+    fallbackOf: () => 'none', from: '2026-11-01', to: '2026-11-30' });
+  assert.deepEqual(out, [['A', 110], ['B', 20], ['none', 20]], 'this month’s payments split it; else the year before; else the fallback');
+});
+
+test('Balance now: the total of the accounts chosen, archived ones left out', () => {
+  const s = { balanceAccounts: ['everyday', 'Card', 'Old'], accounts: [
+    { key: 'Everyday', name: 'Everyday', balance: { amount: 100.1, date: '2026-11-20' } },
+    { key: 'Card', name: 'Card', balance: { amount: -40, date: '2026-11-18' } },
+    { key: 'Old', name: 'Old', archived: true, balance: { amount: 999, date: '2026-01-01' } },
+    { key: 'Savings', name: 'Savings', balance: { amount: 5000, date: '2026-11-20' } }] };
+  assert.deepEqual(M.balanceTotal(s), { amount: 60.1, date: '2026-11-18', keys: ['Everyday', 'Card'] });
+  assert.equal(M.balanceTotal({ ...s, balanceAccounts: [] }), null);
+  assert.deepEqual(M.withBalanceAccount(s, 'CARD', false), ['everyday', 'Old']);
+});

@@ -54,6 +54,7 @@ const actions = {
   'cell-edit': t => startCellEdit(t),
   drill: t => { const d = t.dataset; drillDown({ kind: d.kind, value: d.value, period: d.period, type: d.type, label: d.label,
     amount: d.amount === '' ? null : Number(d.amount), note: d.note }); },
+  'chart-mode': t => { state.chartMode = t.dataset.mode; state.sel = null; render(); },
   range: t => { state.range = t.dataset.range === 'all' ? 'all' : Number(t.dataset.range); state.sel = null; render(); },
   filter: t => { state.filter = t.dataset.filter; render(); },
   'show-archived': () => { state.showArchived = !state.showArchived; window.scrollTo(0, 0); render(); },

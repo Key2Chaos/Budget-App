@@ -37,6 +37,24 @@ test('chart: tapping a month updates the readout', async ({ page }) => {
   await expect(page.locator('#readout .ro-month')).not.toHaveText(before);
 });
 
+test('chart: this year vs last year, month by month', async ({ page }) => {
+  await openWithSample(page);
+  const over = card(page, 'Over time');
+  await over.locator('[data-action=chart-mode][data-mode=compare]').click();
+  await expect(over.locator('.legend')).toContainText('Same month a year earlier');
+  await expect(over.locator('.c-line.c-prev').first()).toBeVisible();
+  // the readout compares the month picked with the same month a year before
+  await expect(page.locator('#readout')).toContainText('in November 2025');
+  await expect(page.locator('#readout')).toContainText(/Up|Down|Same as a year earlier/);
+  // a list of the months, newest first, with a total
+  await expect(over.locator('.yoy-row:not(.yoy-head)').first()).toContainText('Nov 2026');
+  await expect(over.locator('.yoy-total')).toContainText('12 months');
+  await expectNoHorizontalScroll(page);
+  await over.locator('[data-action=chart-mode][data-mode=flow]').click();
+  await expect(over.locator('.yoy')).toHaveCount(0);
+  await expect(over.locator('.legend')).toContainText('Income');
+});
+
 test('tag filter narrows the Overview and can be cleared', async ({ page }) => {
   await openWithSample(page);
   await page.locator('.tagbar .chip[data-tag=shared]').first().click();

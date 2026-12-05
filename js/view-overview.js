@@ -58,10 +58,16 @@ export function renderOverview() {
   const start = new Date(now.getFullYear(), now.getMonth() - past + 1, 1);
   chartData = C.series(entries, start.getFullYear(), start.getMonth(), past + FORECAST_MONTHS);
   const currentIdx = past - 1;
+  // "vs last year": each month's spending beside the same month a year earlier
+  const compare = state.chartMode === 'compare';
+  const yoy = R.yearOnYear(entries, start.getFullYear(), start.getMonth(), chartData.length);
+  chartData.forEach((d, i) => { d.prev = yoy[i].before; });
   if (state.sel == null || state.sel >= chartData.length) state.sel = currentIdx;
 
   chartCtl = buildChart(chartData, {
     currentIdx,
+    keys: compare ? ['prev', 'expense'] : ['income', 'expense'],
+    label: compare ? 'Spending by month, and the same month a year earlier' : undefined,
     wide: wideScreen.matches,
     axisFmt: compactMoney,
     monthFmt: d => (d.m === 0 ? String(d.y) : monthShort.format(new Date(d.y, d.m, 1))),
@@ -326,10 +332,16 @@ export function renderOverview() {
             `<button data-action="range" data-range="${v}" class="${state.range === v ? 'on' : ''}">${l}</button>`).join('')}
         </div>
       </div>
+      <div class="seg small chart-mode" role="group" aria-label="What the chart shows">
+        <button data-action="chart-mode" data-mode="flow" class="${compare ? '' : 'on'}">Income &amp; expenses</button>
+        <button data-action="chart-mode" data-mode="compare" class="${compare ? 'on' : ''}">vs last year</button>
+      </div>
       <div class="chart">${chartCtl.svg}</div>
-      <div class="legend"><span class="sw income"></span>Income <span class="sw expense"></span>Expenses</div>
+      <div class="legend">${compare
+        ? '<span class="sw expense"></span>Spending <span class="sw prev"></span>Same month a year earlier'
+        : '<span class="sw income"></span>Income <span class="sw expense"></span>Expenses'}</div>
       <div class="readout" id="readout"></div>
-      ${insight.length ? `<ul class="insight">${insight.join('')}</ul>` : ''}
+      ${compare ? yoyTable(yoy.slice(0, currentIdx + 1)) : insight.length ? `<ul class="insight">${insight.join('')}</ul>` : ''}
     </section>
 
     ${changes.length ? `<section class="card">
@@ -419,15 +431,38 @@ export function renderOverview() {
   const svg = $('.chart-svg', view);
   const select = i => { state.sel = i; chartCtl.highlight(svg, i); updateReadout(currentIdx); };
   select(state.sel);
-  attachChart(svg, chartCtl, select, { tip: i => chartTip(chartData[i], i > currentIdx) });
+  attachChart(svg, chartCtl, select, { tip: i => chartTip(chartData[i], i > currentIdx, compare ? ['expense', 'prev'] : undefined) });
+}
+
+/** "vs last year": the months shown, newest first, with what they came to a year earlier. */
+function yoyTable(rows) {
+  const shown = rows.slice().reverse().slice(0, 12);
+  const pct = r => (r.pct === null ? 'new' : Math.abs(r.pct) < 1 ? '<1%' : `${r.pct > 0 ? '+' : '−'}${Math.round(Math.abs(r.pct))}%`);
+  const sum = k => rows.reduce((n, r) => n + r[k], 0);
+  const tot = { now: sum('now'), before: sum('before') };
+  tot.diff = tot.now - tot.before;
+  return `<div class="yoy">
+    <div class="yoy-row yoy-head"><span>Month</span><span>Spending</span><span>A year earlier</span><span>Change</span></div>
+    ${shown.map(r => `<div class="yoy-row">
+      <span>${esc(monthYear.format(new Date(r.y, r.m, 1)))}</span>
+      <span>${money(r.now)}</span>
+      <span class="muted">${r.before > 0.005 ? money(r.before) : '—'}</span>
+      <span class="${Math.abs(r.diff) < 0.005 ? 'muted' : r.diff > 0 ? 'neg' : 'pos'}">${Math.abs(r.diff) < 0.005 ? '—' : `${r.diff > 0 ? '+' : '−'}${money(Math.abs(r.diff))}`}<small>${pct(r)}</small></span>
+    </div>`).join('')}
+    ${rows.length > 1 ? `<div class="yoy-row yoy-total"><span>${rows.length} months</span><span>${money(tot.now)}</span><span class="muted">${money(tot.before)}</span>
+      <span class="${tot.diff > 0.005 ? 'neg' : tot.diff < -0.005 ? 'pos' : 'muted'}">${Math.abs(tot.diff) < 0.005 ? '—' : `${tot.diff > 0 ? '+' : '−'}${money(Math.abs(tot.diff))}`}</span></div>` : ''}
+    <p class="fine">Spending each month next to the same month a year before, your share. Red is more than a year ago, green is less.
+      Months before your first payee group show nothing to compare with.</p>
+  </div>`;
 }
 
 /** What the mouse shows over a month of the chart (a click shows it below, with its payments). */
 export function chartTip(d, forecast, keys = ['income', 'expense']) {
-  const names = { income: 'Income', expense: 'Expenses' };
+  const names = { income: 'Income', expense: keys.includes('prev') ? 'Spending' : 'Expenses', prev: 'A year earlier' };
   return `<div class="c-tip-month">${esc(monthLong.format(new Date(d.y, d.m, 1)))}${forecast ? ' <span>forecast</span>' : ''}</div>
     ${keys.map(k => `<div class="c-tip-row"><i class="sw ${k}"></i>${names[k]}<b>${money(d[k])}</b></div>`).join('')}
-    ${keys.length > 1 ? `<div class="c-tip-row c-tip-net">Net<b class="${d.net >= 0 ? 'pos' : 'neg'}">${money(d.net)}</b></div>` : ''}`;
+    ${keys.includes('prev') ? `<div class="c-tip-row c-tip-net">Change<b class="${d.expense - d.prev > 0.005 ? 'neg' : 'pos'}">${d.expense >= d.prev ? '+' : '−'}${money(Math.abs(d.expense - d.prev))}</b></div>`
+      : keys.length > 1 ? `<div class="c-tip-row c-tip-net">Net<b class="${d.net >= 0 ? 'pos' : 'neg'}">${money(d.net)}</b></div>` : ''}`;
 }
 
 // Wide screens: cards marked data-col="side" go in a narrower right-hand column. On a phone the
@@ -443,13 +478,20 @@ export function updateReadout(currentIdx) {
   const d = chartData[state.sel];
   if (!d) return;
   const label = monthLong.format(new Date(d.y, d.m, 1)) + (state.sel > currentIdx ? ' (forecast)' : '');
+  const before = monthLong.format(new Date(d.y - 1, d.m, 1));
+  const diff = d.expense - (d.prev ?? 0);
   $('#readout').innerHTML = `
     <div class="ro-month">${esc(label)}</div>
-    <div class="ro-grid">
+    ${state.chartMode === 'compare' ? `<div class="ro-grid">
+      <span><i class="sw expense"></i>${money(d.expense)}</span>
+      <span><i class="sw prev"></i>${money(d.prev)} <span class="muted ro-sub">in ${esc(before)}</span></span>
+      <span class="${Math.abs(diff) < 0.005 ? 'muted' : diff > 0 ? 'neg' : 'pos'}">${Math.abs(diff) < 0.005 ? 'Same as a year earlier'
+        : `${diff > 0 ? 'Up' : 'Down'} ${money(Math.abs(diff))}${d.prev > 0.005 ? ` (${Math.round((Math.abs(diff) / d.prev) * 100)}%)` : ''}`}</span>
+    </div>` : `<div class="ro-grid">
       <span><i class="sw income"></i>${money(d.income)}</span>
       <span><i class="sw expense"></i>${money(d.expense)}</span>
       <span class="${d.net >= 0 ? 'pos' : 'neg'}">Net ${money(d.net)}</span>
-    </div>
+    </div>`}
     ${state.sel <= currentIdx ? `<button class="link small-link ro-drill" data-action="drill" data-kind="month" data-value=""
       data-period="m:${d.y}-${String(d.m + 1).padStart(2, '0')}" data-type="all" data-label="${esc(monthLong.format(new Date(d.y, d.m, 1)))}" data-amount=""
       data-note="">See the payments ›</button>` : ''}`;

@@ -57,6 +57,22 @@ export function lastYearTotals(entries, now = new Date()) {
   return { income, expense, net: income - expense };
 }
 
+// ---------- This year vs last year ----------
+
+/**
+ * Each month's spending (or income) next to the same month a year earlier:
+ * [{ y, m, now, before, diff, pct }] for `count` months from (y, m0). pct is null when there was
+ * nothing a year earlier.
+ */
+export function yearOnYear(entries, y, m0, count, key = 'expense') {
+  const now = C.series(entries, y, m0, count);
+  const before = C.series(entries, y - 1, m0, count);
+  return now.map((d, i) => {
+    const b = before[i][key], n = d[key];
+    return { y: d.y, m: d.m, now: n, before: b, diff: n - b, pct: b > 0.005 ? ((n - b) / b) * 100 : null };
+  });
+}
+
 // ---------- Where it goes, by payee, account or method ----------
 
 /**
