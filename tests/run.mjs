@@ -1257,3 +1257,78 @@ test('savings goals: typed in, an account balance, or paid to a payee group; a m
   const { settings: back } = migrateBackup({ app: 'budget-pwa', version: SCHEMA_VERSION, entries: [], settings: { goals: [manual, { bad: 1 }] } });
   assert.deepEqual(back.goals, [manual], 'goals go in backups');
 });
+
+test('bank presets: NAB, Westpac, ANZ, ING and Up statements read the same three transactions', () => {
+  const want = [['2026-11-18', -86.4], ['2026-11-17', 2000], ['2026-11-03', -14.99]];
+  for (const [file, bank] of [['nab', 'NAB'], ['westpac', 'Westpac'], ['anz', 'ANZ'], ['ing', 'ING'], ['up', 'Up']]) {
+    const rows = B.parseCSV(readFileSync(join(fixtureDir, 'bank', `${file}.csv`), 'utf8'));
+    const fmt = B.detectFormat(rows);
+    assert.ok(fmt, `${file}: recognised`);
+    assert.equal(fmt.bank, bank, `${file}: as ${bank}`);
+    const order = B.detectDateOrder(rows.slice(fmt.hasHeader ? 1 : 0).map(r => r[fmt.date])) || 'DMY';
+    const tx = B.toTransactions(rows, fmt, order);
+    assert.deepEqual(tx.map(t => [t.date, t.amount]), want, `${file}: dates and amounts`);
+    assert.match(tx[0].description, /woolworths/i, `${file}: description`);
+  }
+});
+
+test('dates with the month as a word, or a time of day after them', () => {
+  assert.equal(B.parseDate('17 Nov 25'), '2025-11-17');
+  assert.equal(B.parseDate('3-Sept-2026'), '2026-09-03');
+  assert.equal(B.parseDate('3 September 2026'), '2026-09-03');
+  assert.equal(B.parseDate('3 Mayday 2026'), null);
+  assert.equal(B.parseDate('2026-11-18 09:14:02', 'DMY'), '2026-11-18');
+  assert.equal(B.parseDate('2026-11-18T09:14:02+11:00', 'DMY'), '2026-11-18');
+  assert.equal(B.parseDate('18/11/2026 9:14 AM', 'DMY'), '2026-11-18');
+  assert.ok(B.looksLikeDate('17 Nov 25') && !B.looksLikeDate('17 Novel 25') && !B.looksLikeDate('12:30'));
+  assert.ok(Number.isNaN(B.parseMoney('17 Nov 25')), 'a date is never an amount');
+});
+
+test('your own column choices make a format, remembered by the file’s layout', () => {
+  const rows = [['When', 'What', 'Out', 'In'], ['1/11/2026', 'COFFEE', '4.50', ''], ['2/11/2026', 'REFUND', '', '10.00']];
+  assert.equal(B.detectFormat(rows), null, 'not recognised by itself');
+  assert.ok(B.firstRowIsHeader(rows));
+  const fmt = B.customFormat({ hasHeader: true, date: 0, desc: 1, debit: 2, credit: 3 });
+  assert.deepEqual(B.toTransactions(rows, fmt, 'DMY').map(t => [t.date, t.amount]), [['2026-11-01', -4.5], ['2026-11-02', 10]]);
+  assert.equal(B.customFormat({ hasHeader: true, date: 0, desc: 0, amount: 2 }), null, 'date and description can’t be the same column');
+  assert.equal(B.customFormat({ date: 0, desc: 1 }), null, 'needs an amount');
+  assert.equal(B.layoutKey(rows, true), 'h:when|what|out|in');
+  assert.equal(B.layoutKey(rows.slice(1), false), 'n:4');
+});
+
+test('Up Bank API: a token Up refuses, and one statement per account from its transactions', async () => {
+  const Up = await import('../js/up.js');
+  const real = globalThis.fetch;
+  const calls = [];
+  try {
+    globalThis.fetch = async (url, opts) => {
+      calls.push([url, opts.headers.Authorization]);
+      if (opts.headers.Authorization !== 'Bearer good') return { ok: false, status: 401, statusText: 'Unauthorized' };
+      if (url.includes('/accounts')) return { ok: true, status: 200, json: async () => ({ data: [
+        { id: 'a', attributes: { displayName: 'Spending', accountType: 'TRANSACTIONAL', balance: { value: '10.50' } } }], links: { next: null } }) };
+      const page2 = url.includes('page2');
+      return { ok: true, status: 200, json: async () => ({
+        data: [{ attributes: { description: page2 ? 'Coles' : 'Woolworths', amount: { value: page2 ? '-5.00' : '-86.40' },
+          createdAt: '2026-11-18T09:14:02+11:00' }, relationships: { account: { data: { id: 'a' } } } }],
+        links: { next: page2 ? null : 'https://api.up.com.au/api/v1/transactions?page2' } }) };
+    };
+    await assert.rejects(Up.checkToken('bad'), /didn’t accept that token/);
+    const { files } = await Up.fetchUp('good', { now: new Date('2026-11-21T00:00:00Z'), since: '2026-01-01T00:00:00Z' });
+    assert.equal(files.length, 1);
+    assert.equal(files[0].account, 'Up Spending');
+    assert.equal(files[0].balance.amount, 10.5);
+    assert.deepEqual(files[0].rows.map(r => r.slice(1)), [['-86.40', 'Woolworths'], ['-5.00', 'Coles']], 'every page followed');
+    assert.ok(calls.some(([u]) => u.includes('filter[status]=SETTLED') && u.includes('filter[since]=2026-01-01')));
+    assert.ok(calls.every(([u]) => u.startsWith('https://api.up.com.au/api/v1/')), 'only ever Up');
+  } finally { globalThis.fetch = real; }
+});
+
+test('backups keep the Undo last import history, remembered columns and Balance now accounts', () => {
+  const log = [{ id: 'b1', at: '2026-11-20T00:00:00Z', file: 'x.csv', accounts: ['Card'], linked: [], removedEntries: [] }];
+  const { settings } = migrateBackup({ app: 'budget-pwa', version: SCHEMA_VERSION, entries: [], settings: {
+    importLog: [...log, { at: 'no id' }, 7], csvLayouts: { 'h:a|b': { hasHeader: true, date: 0, desc: 1, amount: 2 }, bad: { date: 0, desc: 1 }, 'n:3': { date: 'x' } },
+    balanceAccounts: ['Card', 'Card', '', 5] } });
+  assert.deepEqual(settings.importLog, log);
+  assert.deepEqual(Object.keys(settings.csvLayouts), ['h:a|b']);
+  assert.deepEqual(settings.balanceAccounts, ['Card']);
+});

@@ -31,7 +31,25 @@ export function parseCSV(text) {
 // ---------- Dates & amounts ----------
 
 const DATE_RE = /^(\d{1,4})[/.-](\d{1,2})[/.-](\d{1,4})$/;
-export const looksLikeDate = s => DATE_RE.test(String(s).trim());
+// "17 Nov 25", "17-Nov-2025", "17 November 2025" (NAB and others write the month as a word)
+const NAMED_RE = /^(\d{1,2})[\s/.-]+([A-Za-z]{3,9})\.?[\s/.-]+(\d{2}|\d{4})$/;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const monthOf = word => {
+  const w = word.toLowerCase();
+  const i = MONTHS.indexOf(w.slice(0, 3));
+  // "Sept" is fine; "Novembre" or "Mayday" isn't a month
+  return i >= 0 && (w.length === 3 || w === 'sept' || new Intl.DateTimeFormat('en', { month: 'long' })
+    .format(new Date(2000, i, 1)).toLowerCase() === w) ? i : -1;
+};
+/** A date cell without any time of day after it ("2026-11-17 10:22:33", "2026-11-17T10:22:33+11:00"). */
+const dateText = s => String(s ?? '').trim()
+  .replace(/(?:[T\s]+|^)\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[AP]M)?\s*(?:Z|[+-]\d{2}:?\d{2})?$/i, '').trim();
+export const looksLikeDate = s => {
+  const t = dateText(s);
+  if (DATE_RE.test(t)) return true;
+  const m = NAMED_RE.exec(t);
+  return !!m && monthOf(m[2]) >= 0;
+};
 
 /**
  * Work out the date order from all the dates in a file.
@@ -40,7 +58,7 @@ export const looksLikeDate = s => DATE_RE.test(String(s).trim());
 export function detectDateOrder(dates) {
   let dmy = true, mdy = true, ymd = false;
   for (const d of dates) {
-    const m = DATE_RE.exec(String(d).trim());
+    const m = DATE_RE.exec(dateText(d));
     if (!m) continue;
     const [a, b] = [Number(m[1]), Number(m[2])];
     if (m[1].length === 4) { ymd = true; continue; }
@@ -55,10 +73,13 @@ export function detectDateOrder(dates) {
 
 /** '21/11/2026' + order → '2026-11-21' (or null if it isn't a real date). */
 export function parseDate(s, order) {
-  const m = DATE_RE.exec(String(s).trim());
+  const t = dateText(s);
+  const named = NAMED_RE.exec(t);
+  const m = named && monthOf(named[2]) >= 0 ? [null, named[1], String(monthOf(named[2]) + 1), named[3]] : DATE_RE.exec(t);
   if (!m) return null;
   let y, mo, d;
-  if (order === 'YMD' || m[1].length === 4) [y, mo, d] = [m[1], m[2], m[3]];
+  if (named) [d, mo, y] = [m[1], m[2], m[3]];
+  else if (order === 'YMD' || m[1].length === 4) [y, mo, d] = [m[1], m[2], m[3]];
   else if (order === 'MDY') [mo, d, y] = [m[1], m[2], m[3]];
   else [d, mo, y] = [m[1], m[2], m[3]];
   y = Number(y.length === 2 ? `20${y}` : y);
@@ -88,6 +109,26 @@ const isMoney = s => /^(?:(?:CR|DR)\.?\s*)?[-+(]?\s*[$£€]?\s*[\d,]+(\.\d+)?\)
 // ---------- Format detection ----------
 
 /**
+ * Banks recognised by their column names (lower case, spaces tidied). Each gives the patterns for
+ * its columns; anything it leaves out is found the usual way. Checked before the general rules.
+ *   NAB:     Date, Amount, Account Number, , Transaction Type, Transaction Details, Balance, Category, Merchant Name
+ *   Westpac: Bank Account, Date, Narrative, Debit Amount, Credit Amount, Balance, Categories, Serial
+ *   ING:     Date, Description, Credit, Debit, Balance
+ *   Up:      Time, …, Payee, Description, …, Total (AUD), …   (dates have a time of day after them)
+ *   ANZ:     no header — date, amount, description (three columns; see the headerless rules below)
+ */
+export const PRESETS = [
+  { bank: 'Up', test: h => h.includes('time') && h.some(c => /^total( \(aud\))?$/.test(c)),
+    cols: { date: [/^time$/], amount: [/^total( \(aud\))?$/], desc: [/^payee$/, /^description$/] } },
+  { bank: 'NAB', test: h => h.includes('transaction details') && (h.includes('merchant name') || h.includes('transaction type') || h.includes('account number')),
+    cols: { desc: [/^transaction details$/] } },
+  { bank: 'Westpac', test: h => h.includes('narrative') && (h.includes('bank account') || h.includes('debit amount')),
+    cols: { desc: [/^narrative$/], debit: [/^debit amount$/], credit: [/^credit amount$/] } },
+  { bank: 'ING', test: h => h.join('|') === 'date|description|credit|debit|balance' || (h.includes('description') && h.includes('credit') && h.includes('debit') && h[0] === 'date' && h.length <= 6),
+    cols: {} },
+];
+
+/**
  * Work out which column is which.
  * CommBank: no header; date, signed amount, description, balance (transaction/savings) or blank (credit card).
  * Files with a header row are matched by column names (Date / Amount or Debit+Credit / Description / Balance).
@@ -95,9 +136,17 @@ const isMoney = s => /^(?:(?:CR|DR)\.?\s*)?[-+(]?\s*[$£€]?\s*[\d,]+(\.\d+)?\)
 export function detectFormat(rows) {
   if (!rows.length) return null;
   const first = rows[0];
-  const hasHeader = !looksLikeDate(first[0]) && first.some(c => /date/i.test(c));
+  const hasHeader = !looksLikeDate(first[0]) && first.some(c => /date|^time$/i.test(c));
   if (hasHeader) {
     const h = first.map(c => c.toLowerCase().replace(/\s+/g, ' ').trim());
+    const preset = PRESETS.find(p => p.test(h));
+    const pick = (role, fallback) => {
+      for (const r of preset?.cols[role] || []) {
+        const i = h.findIndex(c => r.test(c));
+        if (i >= 0) return i;
+      }
+      return fallback();
+    };
     // The patterns are in order of preference: the first one that matches any column wins, so
     // "Transaction Date" beats an earlier "Value Date", and "Description" beats "Details".
     // Only the date can come from a column with "date" in its name ("Value Date" is not an amount).
@@ -116,13 +165,13 @@ export function detectFormat(rows) {
       return -1;
     };
     const fmt = {
-      bank: 'Bank', hasHeader: true,
-      date: findDate(/^date$/, /^(transaction|trans|txn) date/, /^(posted|posting|booking) date/, /transaction date/, /date/),
-      amount: find(/^amount/, /^(transaction|trans|txn) amount/, /^value$/),
-      debit: find(/debit|withdraw|money out|paid out/),
-      credit: find(/credit|deposit|money in|paid in/),
-      desc: find(/desc/, /narrat/, /details/, /payee/, /memo/, /particulars/),
-      balance: find(/balance/),
+      bank: preset?.bank || 'Bank', hasHeader: true,
+      date: pick('date', () => findDate(/^date$/, /^(transaction|trans|txn) date/, /^(posted|posting|booking) date/, /transaction date/, /date/)),
+      amount: pick('amount', () => find(/^amount/, /^(transaction|trans|txn) amount/, /^value$/)),
+      debit: pick('debit', () => find(/debit|withdraw|money out|paid out/)),
+      credit: pick('credit', () => find(/credit|deposit|money in|paid in/)),
+      desc: pick('desc', () => find(/desc/, /narrat/, /details/, /payee/, /memo/, /particulars/)),
+      balance: pick('balance', () => find(/balance/)),
     };
     if (fmt.date < 0 || fmt.desc < 0 || (fmt.amount < 0 && fmt.debit < 0 && fmt.credit < 0)) return null;
     fmt.kind = fmt.balance >= 0 ? 'bank' : 'card';
@@ -140,9 +189,41 @@ export function detectFormat(rows) {
   const amount = moneyCols[0];
   const balance = moneyCols[1] ?? -1;
   const desc = textCols.sort((a, b) => avgLen(sample, b) - avgLen(sample, a))[0];
-  const commbank = date === 0 && amount === 1 && desc === 2 && cols <= 4;
-  return { bank: commbank ? 'CommBank' : 'Bank', hasHeader: false, date, amount, debit: -1, credit: -1, desc, balance, kind: balance >= 0 ? 'bank' : 'card' };
+  // CommBank: date, amount, description, balance (or a blank fourth column); ANZ: just the first three
+  const anz = date === 0 && amount === 1 && desc === 2 && cols === 3;
+  const commbank = date === 0 && amount === 1 && desc === 2 && cols === 4;
+  return { bank: commbank ? 'CommBank' : anz ? 'ANZ' : 'Bank', hasHeader: false, date, amount, debit: -1, credit: -1, desc, balance, kind: balance >= 0 ? 'bank' : 'card' };
 }
+/** What a file's layout is known by, to remember your column choices for files laid out the same way. */
+export function layoutKey(rows, hasHeader) {
+  if (!rows.length) return '';
+  return hasHeader ? `h:${rows[0].map(c => c.toLowerCase().replace(/\s+/g, ' ').trim()).join('|')}`
+    : `n:${Math.max(...rows.slice(0, 20).map(r => r.length))}`;
+}
+
+/** Worth asking which column is which: most of its first rows have a date in them (and something else). */
+export function mightBeStatement(rows) {
+  const sample = rows.slice(0, 30);
+  return sample.length > 1 && sample.filter(r => r.length >= 3 && r.some(looksLikeDate)).length >= sample.length / 2;
+}
+
+/** Whether the first row looks like column names rather than a transaction. */
+export const firstRowIsHeader = rows => !!rows.length && !rows[0].some(looksLikeDate) && rows.slice(1, 6).some(r => r.some(looksLikeDate));
+
+/**
+ * A format from the columns you chose: { hasHeader, date, desc, amount | debit + credit, balance }
+ * (column numbers, -1 for none). Null if a date, a description, or an amount column is missing.
+ */
+export function customFormat(c) {
+  const n = k => (Number.isInteger(c[k]) && c[k] >= 0 ? c[k] : -1);
+  const fmt = { bank: 'Bank', custom: true, hasHeader: !!c.hasHeader, date: n('date'), desc: n('desc'),
+    amount: n('amount'), debit: n('debit'), credit: n('credit'), balance: n('balance') };
+  if (fmt.amount >= 0) fmt.debit = fmt.credit = -1;
+  if (fmt.date < 0 || fmt.desc < 0 || fmt.date === fmt.desc || (fmt.amount < 0 && fmt.debit < 0 && fmt.credit < 0)) return null;
+  fmt.kind = fmt.balance >= 0 ? 'bank' : 'card';
+  return fmt;
+}
+
 const avgLen = (rows, i) => rows.reduce((s, r) => s + (r[i] || '').length, 0) / rows.length;
 
 /** Rows → transactions { date, amount, description, balance } using a detected format and date order. */

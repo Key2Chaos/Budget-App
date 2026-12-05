@@ -1,0 +1,4 @@
+Date,Amount,Account Number,,Transaction Type,Transaction Details,Balance,Category,Merchant Name
+18 Nov 26,-86.40,083-123 12-345-6789,,EFTPOS DEBIT,WOOLWORTHS 1234 BONDI,1913.60,Groceries,Woolworths
+17 Nov 26,2000.00,083-123 12-345-6789,,CREDIT,SALARY ACME PTY LTD,2000.00,Income,
+03 Nov 26,-14.99,083-123 12-345-6789,,DIRECT DEBIT,NETFLIX.COM,0.00,Entertainment,Netflix

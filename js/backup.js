@@ -106,6 +106,8 @@ export async function importBackup(file) {
     const have = new Set((state.settings.budgets || []).map(b => `${b.kind}:${b.label.toLowerCase()}`));
     const extra = (settings.budgets || []).filter(b => !have.has(`${b.kind}:${b.label.toLowerCase()}`));
     if (extra.length) state.settings.budgets = [...(state.settings.budgets || []), ...extra];
+    // …and the history behind "Undo last import", when this device has none of its own
+    if (!(state.settings.importLog || []).length && (settings.importLog || []).length) state.settings.importLog = settings.importLog;
     // …and savings goals it doesn't have (by id)
     const goals = (settings.goals || []).filter(g => !(state.settings.goals || []).some(x => x.id === g.id));
     if (goals.length) state.settings.goals = [...(state.settings.goals || []), ...goals];

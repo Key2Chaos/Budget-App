@@ -12,7 +12,8 @@ import { openSheet, switchGroup, setSkip } from './sheet-entry.js';
 import { startCellEdit } from './cell-edit.js';
 import { manageBudgets } from './sheet-budgets.js';
 import { manageGoals } from './sheet-goals.js';
-import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport } from './importer.js';
+import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport, refreshFromUp } from './importer.js';
+import { openUp } from './sheet-up.js';
 import { openManage } from './sheet-labels.js';
 import { openAccounts } from './sheet-accounts.js';
 import { openPayees } from './sheet-payees.js';
@@ -81,6 +82,8 @@ const actions = {
   'open-accounts': () => openAccounts(),
   'open-payees': () => openPayees(),
   'open-tidy': () => openTidy(),
+  'open-up': () => openUp(),
+  'up-refresh': () => refreshFromUp(),
   'forget-rules': forgetRules,
   'undo-imports': openUndoImports,
   'undo-last-import': undoLastImport,

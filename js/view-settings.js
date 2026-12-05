@@ -4,6 +4,7 @@ import * as Bank from './bank.js';
 import { changesSinceBackup } from './db.js';
 import { BACKUP_CHANGES, BACKUP_DAYS, localDay, CURRENCIES, state, esc, fmtDate, view, sectionize } from './core.js';
 import { accountKeys, accountName, entryRuleCount, hasImportData } from './importer.js';
+import { upToken, lastUpRefresh } from './up.js';
 
 export async function renderSettings() {
   const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -87,6 +88,15 @@ export async function renderSettings() {
         <div class="row-sub">Match transactions to your bills and log them as payments. CommBank and most banks. Choose several files to import them together.</div></div>
       </button>
       <input type="file" id="bankFile" accept=".csv,text/csv,text/comma-separated-values" multiple hidden>
+      ${upToken() ? `<button class="row" data-action="up-refresh">
+        <div class="row-main"><div class="row-title accent">Refresh from Up</div>
+        <div class="row-sub">${lastUpRefresh() ? `New transactions since ${esc(fmtDate(localDay(lastUpRefresh())))}, to review before they’re logged` : 'Bring in your Up transactions, to review before they’re logged'}</div></div>
+      </button>` : ''}
+      <button class="row" data-action="open-up">
+        <div class="row-main"><div class="row-title">Up Bank</div>
+        <div class="row-sub">${upToken() ? 'Connected on this device · refresh or disconnect' : 'Bank with Up? Connect once, then refresh with one tap instead of downloading statements'}</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
       ${accountKeys().length ? `<button class="row" data-action="open-accounts">
         <div class="row-main"><div class="row-title">Accounts (${accountKeys().length})</div>
         <div class="row-sub">${esc(accountKeys().map(accountName).join(', '))}</div></div>

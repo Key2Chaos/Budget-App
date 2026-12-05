@@ -271,6 +271,18 @@ function normalizeSettings(raw) {
   if (accounts.length) out.accounts = accounts;
   const payees = normalizePayees(raw?.payees);
   if (payees.length) out.payees = payees;
+  // Column choices for statements the app didn't recognise, by layout (Dec 2026, optional; js/sheet-columns.js)
+  if (raw?.csvLayouts && typeof raw.csvLayouts === 'object' && !Array.isArray(raw.csvLayouts)) {
+    const ok = Object.entries(raw.csvLayouts).filter(([k, c]) => /^[hn]:/.test(k) && c && typeof c === 'object'
+      && ['date', 'desc'].every(r => Number.isInteger(c[r]) && c[r] >= 0)).slice(-50);
+    if (ok.length) out.csvLayouts = Object.fromEntries(ok);
+  }
+  // The last few bank imports, so "Undo last import" still works after restoring a backup (Dec 2026, optional).
+  // Each is what js/importer.js needs to take that import back; kept as it is.
+  if (Array.isArray(raw?.importLog)) {
+    const list = raw.importLog.filter(b => b && typeof b === 'object' && typeof b.id === 'string' && b.id && typeof b.at === 'string').slice(-5);
+    if (list.length) out.importLog = list;
+  }
   // Savings goals (Dec 2026, optional; see js/goals.js)
   const goals = normalizeGoals(raw?.goals);
   if (goals.length) out.goals = goals;
