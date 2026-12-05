@@ -121,6 +121,16 @@ export function fmtDate(s) {
   const d = C.parse(s);
   return (d.getFullYear() === new Date().getFullYear() ? dayMonth : dayMonthYear).format(d);
 }
+export const dayListShort = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+export const dayListYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+/** A date in a list (Ledger): "Today", "Yesterday", else "Wed 18 Nov" (with the year when it isn't this year). */
+export function listDate(s) {
+  const days = C.daysBetween(s, C.todayISO());
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  const d = C.parse(s);
+  return (d.getFullYear() === new Date().getFullYear() ? dayListShort : dayListYear).format(d);
+}
 export function relDays(n) {
   if (n === 0) return 'today';
   if (n === 1) return 'tomorrow';

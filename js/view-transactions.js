@@ -4,7 +4,7 @@
 import * as C from './calc.js';
 import * as M from './model.js';
 import * as R from './reports.js';
-import { state, $, esc, money, fmtDate, monthLong, monthYear, toast, tagFiltered, tagBar, view, newGroup } from './core.js';
+import { state, $, esc, money, fmtDate, listDate, monthLong, monthYear, toast, tagFiltered, tagBar, view, newGroup } from './core.js';
 import { accountOfPayment, openSheet } from './sheet-entry.js';
 import { pickGroup } from './picker.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
@@ -173,7 +173,7 @@ export function renderTransactions() {
     const s = C.payShareOf(r.p, r.e) < 1;
     return `<tr class="${tx.sel.has(r.key) ? 'sel' : ''}">
       <td class="tx-check"><input type="checkbox" data-sel="${esc(r.key)}" ${tx.sel.has(r.key) ? 'checked' : ''} aria-label="Select ${esc(r.payee || r.group)} on ${esc(fmtDate(r.date))}"></td>
-      <td class="tx-date">${esc(fmtDate(r.date))}</td>
+      <td class="tx-date">${esc(listDate(r.date))}</td>
       <td class="tx-payee"><button type="button" class="tx-name" data-action="tx-pay" data-key="${esc(r.key)}" title="See this payment">${esc(r.payee || r.group)}</button>${r.p.memo
         ? `<span class="tx-memo">${esc(r.p.memo)}</span>` : ''}${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length || r.split
         ? `<span class="row-tags">${r.split ? '<span class="chip tiny split-chip" title="Part of one bank payment split across payee groups">split</span>' : ''}${r.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
