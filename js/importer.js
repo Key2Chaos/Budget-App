@@ -591,7 +591,7 @@ export function openImport() {
       <div class="imp-top">
         <span class="imp-date">${esc(fmtDate(t.date))}</span>
         <span class="imp-desc">${acctTag(t)}${t.name ? `<span class="imp-name">${esc(t.name)}</span><span class="imp-raw">${esc(t.description)}</span>` : esc(t.description)}</span>
-        <span class="imp-amt ${t.amount < 0 ? 'neg' : 'pos'}">${t.amount < 0 ? '−' : '+'}${money(Math.abs(t.amount))}</span>
+        <span class="imp-amt ${t.amount < 0 ? 'out' : 'pos'}">${t.amount < 0 ? '−' : '+'}${money(Math.abs(t.amount))}</span>
       </div>
       <div class="imp-bottom"><button type="button" class="link imp-rename" data-rename-payee="${esc(t.payee)}"
         aria-label="Rename ${esc(t.name || t.description)}">${t.name ? 'Rename' : 'Name'}</button>${tag}${select(t)}</div>
@@ -636,7 +636,7 @@ export function openImport() {
     const showName = pg.named || !one;
     const linked = ts.filter(t => imp.links.get(t.id)).length;
     const pills = [...new Set(ts.map(whyPill).filter(Boolean))].join('');
-    const amt = (a, cls = '') => `<span class="imp-amt ${cls} ${a < 0 ? 'neg' : 'pos'}">${a < 0 ? '−' : '+'}${money(Math.abs(a))}</span>`;
+    const amt = (a, cls = '') => `<span class="imp-amt ${cls} ${a < 0 ? 'out' : 'pos'}">${a < 0 ? '−' : '+'}${money(Math.abs(a))}</span>`;
     return `<div class="imp-row imp-payee ${d && !quiet(d) ? 'chosen' : ''} ${quiet(d) ? 'ignored' : ''}">
       <div class="imp-top">
         <span class="imp-date">${one ? esc(fmtDate(t0.date)) : `${ts.length} ×`}</span>

@@ -32,7 +32,7 @@ test('every payment in one table: search, sort and filter', async ({ page }) => 
   await expect(page.locator('.tx-sum')).toContainText(`${all} payments`);
 
   // newest first (the card repayment on 20 Nov is a transfer, not a payment), then sorted by amount
-  await expect(rows(page).first().locator('.tx-date')).toHaveText('18 Nov');
+  await expect(rows(page).first().locator('.tx-date')).toHaveText(/^Wed,? 18 Nov$/);
   await expect(page.locator('.tx-table')).not.toContainText('PAYMENT RECEIVED');
   // on a phone the filters fold away until asked for
   await expect(page.locator('[data-tx=sortby]')).toBeHidden();

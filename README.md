@@ -433,7 +433,8 @@ ask for the history to be rewritten if you also want it gone from old commits.
 | Path | Purpose |
 | --- | --- |
 | `index.html` | App shell, tab bar, iOS meta tags |
-| `styles.css` | iOS-style UI, light and dark themes |
+| `styles.css` | The UI, in the Ledger design system (its tokens are the variables at the top), light and dark themes |
+| `fonts/` | Atkinson Hyperlegible Next and Mono (SIL Open Font License, files beside them), served from here so the app works offline |
 | `js/app.js` | Entry point: button actions, global events, start-up |
 | `js/core.js` | Shared state, constants and helpers (money, dates, labels, tags, toast). Imports no other UI file, so it always loads first |
 | `js/render.js` | Draws the current tab; `reload()` re-reads entries |

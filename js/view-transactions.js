@@ -4,7 +4,7 @@
 import * as C from './calc.js';
 import * as M from './model.js';
 import * as R from './reports.js';
-import { state, $, esc, money, fmtDate, monthLong, monthYear, toast, tagFiltered, tagBar, view, newGroup } from './core.js';
+import { state, $, esc, money, fmtDate, listDate, monthLong, monthYear, toast, tagFiltered, tagBar, view, newGroup } from './core.js';
 import { accountOfPayment, openSheet } from './sheet-entry.js';
 import { pickGroup } from './picker.js';
 import { groupSuggestions, suggestCategory } from './importer.js';
@@ -139,7 +139,7 @@ export function groupBreakdown(entries, rows, tx, range, countable) {
 }
 
 const signedMoney = n => `${n < -0.0049 ? '−' : n > 0.0049 ? '+' : ''}${money(Math.abs(n))}`;
-const cls = n => (n < 0 ? 'neg' : 'pos');
+const cls = n => (n < 0 ? 'out' : 'pos');
 const options = (list, cur, all) => `<option value="">${all}</option>${list.map(v =>
   `<option value="${esc(v)}" ${lc(v) === lc(cur) ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
 const uniqSorted = list => [...new Map(list.filter(Boolean).map(v => [lc(v), v])).values()].sort((a, b) => a.localeCompare(b));
@@ -173,7 +173,7 @@ export function renderTransactions() {
     const s = C.payShareOf(r.p, r.e) < 1;
     return `<tr class="${tx.sel.has(r.key) ? 'sel' : ''}">
       <td class="tx-check"><input type="checkbox" data-sel="${esc(r.key)}" ${tx.sel.has(r.key) ? 'checked' : ''} aria-label="Select ${esc(r.payee || r.group)} on ${esc(fmtDate(r.date))}"></td>
-      <td class="tx-date">${esc(fmtDate(r.date))}</td>
+      <td class="tx-date">${esc(listDate(r.date))}</td>
       <td class="tx-payee"><button type="button" class="tx-name" data-action="tx-pay" data-key="${esc(r.key)}" title="See this payment">${esc(r.payee || r.group)}</button>${r.p.memo
         ? `<span class="tx-memo">${esc(r.p.memo)}</span>` : ''}${r.p.note ? `<span class="tx-note" title="${esc(r.p.note)}">${esc(r.p.note)}</span>` : ''}${r.tags.length || r.split
         ? `<span class="row-tags">${r.split ? '<span class="chip tiny split-chip" title="Part of one bank payment split across payee groups">split</span>' : ''}${r.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</span>` : ''}</td>
@@ -240,7 +240,7 @@ export function renderTransactions() {
       <div class="tx-main">
         <div class="tx-sum">
           <span><strong>${rows.length}</strong> payment${rows.length === 1 ? '' : 's'}</span>
-          ${out ? `<span>Out <strong class="neg">${money(out)}</strong></span>` : ''}
+          ${out ? `<span>Out <strong class="out">${money(out)}</strong></span>` : ''}
           ${inn ? `<span>In <strong class="pos">${money(inn)}</strong></span>` : ''}
           ${out && inn ? `<span>Net <strong class="${cls(inn - out)}">${signedMoney(inn - out)}</strong></span>` : ''}
           ${shared ? '<span class="muted">your share</span>' : ''}

@@ -31,7 +31,8 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 ## Housekeeping
 
-- Accessibility pass: VoiceOver labels on icon buttons, colour contrast of the muted text, and the order of the segmented controls.
+- Accessibility pass: VoiceOver labels on icon buttons and on amounts ("minus 86 dollars 40"), and the order of the segmented controls. (Muted-text contrast is fixed by the Ledger colours.)
+- Ledger, still to do: primary buttons fit their text on a computer, the side rail at tablet width (768px), and inline links at 44px.
 - Real-iPhone checklist before big releases: date pickers, the share sheet, Home Screen install, dark mode, and the notch/home-bar spacing.
 
 ## Not possible in a web app (for reference)
@@ -42,6 +43,7 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | Date | Item |
 |------|------|
+| 2026-12-05 | **Ledger look**: the Ledger design system's colours (green, light and dark), Atkinson Hyperlegible fonts with amounts in its mono face, money out in ink with red kept for overdue and over budget, nothing under 13px, 44px tap targets, focus rings on form rows, reduced motion, and "Wed 18 Nov" / Today / Yesterday in the Transactions list |
 | 2026-11-30 | **Add to Calendar** (Settings): contract notice and end dates, and bills paid quarterly or less often, as a calendar file with reminders |
 | 2026-11-30 | **Duplicate payee group** (set up the same way, starting today, without its payments) and **shorter payment logs** (the newest 12, with *Show all*) |
 | 2026-11-30 | **Set aside** on the Overview: what to put aside a month for bills paid quarterly or less often, how much by now, and what's due in the next 60 days |

@@ -25,7 +25,7 @@ test('every tab renders at phone width with no sideways scrolling', async ({ pag
 test('dark mode uses the dark theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openWithSample(page);
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(15, 21, 19)'); // Ledger's dark bg, #0f1513
 });
 
 test('chart: tapping a month updates the readout', async ({ page }) => {
