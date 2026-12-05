@@ -30,11 +30,21 @@ function tx(storeName, mode, fn) {
   }));
 }
 
+// Changes since the last backup, for the backup reminder (Settings → Backup). Kept outside the
+// data itself (localStorage) so counting never writes the data again.
+const CHANGES = 'budget-changes';
+export function changesSinceBackup() { return Number(localStorage.getItem(CHANGES)) || 0; }
+export function countChanges(n = 1) {
+  try { localStorage.setItem(CHANGES, String(changesSinceBackup() + n)); } catch { /* private mode: no reminder count */ }
+}
+export function resetChanges() { try { localStorage.removeItem(CHANGES); } catch { /* ignore */ } }
+const counted = (n, p) => { countChanges(n); return p; };
+
 export const db = {
   allEntries: () => tx('entries', 'readonly', s => s.getAll()),
-  putEntry: entry => tx('entries', 'readwrite', s => s.put(entry)),
-  putEntries: list => tx('entries', 'readwrite', s => { list.forEach(e => s.put(e)); }),
-  deleteEntry: id => tx('entries', 'readwrite', s => s.delete(id)),
+  putEntry: entry => counted(1, tx('entries', 'readwrite', s => s.put(entry))),
+  putEntries: list => counted(list.length, tx('entries', 'readwrite', s => { list.forEach(e => s.put(e)); })),
+  deleteEntry: id => counted(1, tx('entries', 'readwrite', s => s.delete(id))),
   clearEntries: () => tx('entries', 'readwrite', s => s.clear()),
   getSettings: () => tx('settings', 'readonly', s => s.get('settings')),
   saveSettings: settings => tx('settings', 'readwrite', s => s.put(settings, 'settings')),

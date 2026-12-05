@@ -80,7 +80,7 @@ const actions = {
   'forget-rules': forgetRules,
   'undo-imports': openUndoImports,
   'undo-last-import': undoLastImport,
-  period: async t => { state.settings.period = t.dataset.period; await saveSettings(); render(); },
+  period: async t => { state.settings.period = t.dataset.period; await saveSettings({ quiet: true }); render(); },
   'export-csv': exportCSV,
   'export-calendar': exportCalendar,
   'mark-paid': async t => {
@@ -226,7 +226,7 @@ panelScreen.addEventListener('change', () => { if (panelOpen() && !panelScreen.m
     const changed = entries.filter(e => before.get(e.id) !== JSON.stringify(e));
     if (changed.length) await db.putEntries(changed);
     if (skipped) console.warn(`${skipped} stored entries could not be read and were left untouched.`);
-    if (state.settings.schemaVersion !== SCHEMA_VERSION) { state.settings.schemaVersion = SCHEMA_VERSION; await saveSettings(); }
+    if (state.settings.schemaVersion !== SCHEMA_VERSION) { state.settings.schemaVersion = SCHEMA_VERSION; await saveSettings({ quiet: true }); }
   } catch (e) {
     view.innerHTML = `<p class="empty-small">Couldn’t load your data: ${esc(e.message)}</p>`;
     return;

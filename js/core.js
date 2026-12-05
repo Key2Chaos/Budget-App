@@ -1,6 +1,6 @@
 // Shared state, constants and helpers used by every screen. Imports nothing from the other UI files,
 // so it always loads first.
-import { db } from './db.js';
+import { db, changesSinceBackup, countChanges } from './db.js';
 import * as C from './calc.js';
 import * as Bank from './bank.js';
 import { cleanLabel, normalizeEntry } from './schema.js';
@@ -202,7 +202,24 @@ export function tagBar() {
   </div>`;
 }
 
-export async function saveSettings() { await db.saveSettings(state.settings); }
+/** Save the settings. `quiet` for things that aren't your data (a view switch, the backup date), so
+ *  they don't count towards the backup reminder. */
+export async function saveSettings({ quiet = false } = {}) {
+  await db.saveSettings(state.settings);
+  if (!quiet) countChanges();
+}
+
+/** Remind to back up after this many changes (or 30 days), whichever comes first. */
+export const BACKUP_CHANGES = 50;
+export const BACKUP_DAYS = 30;
+/** Why a backup is due: { days, changes } — or null when it isn't. */
+export function backupDue(today = C.todayISO()) {
+  const last = state.settings.lastBackup;
+  const changes = changesSinceBackup();
+  if (!last) return state.entries.length ? { days: null, changes } : null;
+  const days = C.daysBetween(localDay(last), today);
+  return days > BACKUP_DAYS || changes >= BACKUP_CHANGES ? { days, changes } : null;
+}
 
 /**
  * A new group (an entry with no set schedule: its amounts come from the payments in it), not yet

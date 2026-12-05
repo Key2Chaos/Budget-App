@@ -3,7 +3,7 @@ import * as C from './calc.js';
 import * as Bank from './bank.js';
 import { buildChart, attachChart } from './chart.js';
 import * as R from './reports.js';
-import { localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
+import { backupDue, BACKUP_CHANGES, localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
 import { accountName } from './importer.js';
 
 export let chartCtl = null;
@@ -27,9 +27,10 @@ export function renderOverview() {
   const now = new Date();
   const today = C.todayISO();
   const entries = tagFiltered();
-  const needsBackup = !state.settings.lastBackup || C.daysBetween(localDay(state.settings.lastBackup), today) > 30;
-  const backupBanner = needsBackup ? `<button class="banner" data-action="go-settings">
-      <strong>Back up your data</strong><span>Your budget lives only on this device. Save a copy to iCloud Drive.</span></button>` : '';
+  const due = backupDue(today);
+  const backupBanner = due ? `<button class="banner" data-action="go-settings">
+      <strong>Back up your data</strong><span>${due.days === null ? 'Your budget lives only on this device. Save a copy to iCloud Drive.'
+        : `${due.changes >= BACKUP_CHANGES ? `${due.changes} changes` : `${due.days} days`} since your last backup. Save a copy to iCloud Drive.`}</span></button>` : '';
 
   if (!entries.length) {
     view.innerHTML = `${backupBanner}${tagBar()}<p class="empty-small">Nothing has all of these tags.</p>`;

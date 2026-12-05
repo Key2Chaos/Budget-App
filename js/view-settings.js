@@ -1,7 +1,8 @@
 // The Settings tab.
 import * as C from './calc.js';
 import * as Bank from './bank.js';
-import { localDay, CURRENCIES, state, esc, fmtDate, view, sectionize } from './core.js';
+import { changesSinceBackup } from './db.js';
+import { BACKUP_CHANGES, BACKUP_DAYS, localDay, CURRENCIES, state, esc, fmtDate, view, sectionize } from './core.js';
 import { accountKeys, accountName, entryRuleCount, hasImportData } from './importer.js';
 
 export async function renderSettings() {
@@ -68,7 +69,8 @@ export async function renderSettings() {
       </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </section>
-    <p class="fine pad-x">${state.entries.length} payee groups · Last backup: ${state.settings.lastBackup ? fmtDate(localDay(state.settings.lastBackup)) : 'never'}.
+    <p class="fine pad-x">${state.entries.length} payee groups · Last backup: ${state.settings.lastBackup ? `${fmtDate(localDay(state.settings.lastBackup))}${changesSinceBackup() ? ` · ${changesSinceBackup()} change${changesSinceBackup() === 1 ? '' : 's'} since` : ''}` : 'never'}.
+      You’re reminded after ${BACKUP_DAYS} days or ${BACKUP_CHANGES} changes.
       Your data is stored only on this device. Saving a backup to iCloud Drive lets you restore it on another iPhone, iPad or Mac.</p>
 
     <div class="group-title">Bank statements</div>

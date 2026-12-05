@@ -1,5 +1,5 @@
 // Backup export / import, spreadsheet export, and sample data.
-import { db } from './db.js';
+import { db, resetChanges } from './db.js';
 import * as C from './calc.js';
 import * as R from './reports.js';
 import * as Bank from './bank.js';
@@ -38,7 +38,8 @@ export async function exportBackup() {
     return;
   }
   state.settings.lastBackup = new Date().toISOString();
-  await saveSettings();
+  await saveSettings({ quiet: true });
+  resetChanges();
   render();
   toast('Backup created');
 }
