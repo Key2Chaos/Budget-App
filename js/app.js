@@ -56,6 +56,7 @@ const actions = {
     amount: d.amount === '' ? null : Number(d.amount), note: d.note }); },
   range: t => { state.range = t.dataset.range === 'all' ? 'all' : Number(t.dataset.range); state.sel = null; render(); },
   filter: t => { state.filter = t.dataset.filter; render(); },
+  'show-archived': () => { state.showArchived = !state.showArchived; window.scrollTo(0, 0); render(); },
   // Payee groups table: click a heading to sort by it, again to turn it round (names A–Z, amounts biggest first)
   'grp-sort': t => {
     const k = t.dataset.key, s = state.groupSort;
@@ -186,6 +187,7 @@ document.querySelector('.tabbar').addEventListener('click', ev => {
   if (!b) return;
   if (state.tab === b.dataset.tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   state.tab = b.dataset.tab;
+  state.showArchived = state.showArchivedAccounts = false; // archived lists are a side trip
   window.scrollTo(0, 0);
   render();
 });

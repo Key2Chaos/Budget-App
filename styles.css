@@ -906,3 +906,17 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 0.5px s
 .summary-grid .v, .pay-big, .pd-summary .v, .aside-sum strong { font-weight: 600; }
 /* the words under an amount stay in the text font */
 .row-amt small, .tx-amt small, .g-amt small, .cat-top .muted, .ro-grid .ro-drill { font-family: var(--sans); }
+
+/* ---------- Payee groups, next steps: archived lists, breakdowns, Balance now from accounts ---------- */
+.breakdown-seg { margin: 2px 16px 0; overflow-x: auto; scrollbar-width: none; }
+.breakdown-seg::-webkit-scrollbar { display: none; }
+.breakdown-seg button { flex: 1 0 auto; }
+.archived-link { margin: 12px 0 4px; }
+.archived-link .link, .archived-note { min-height: 44px; }
+.archived-note { margin: 4px 16px; }
+.balance-total { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 17px; }
+.a-inbal { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-family: var(--sans);
+  font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 4px; cursor: pointer; }
+.a-table .a-act .btn + .btn { margin-left: 6px; }
+.acct-archived { margin: 8px 0; }
+.acct-archived > summary { padding: 12px 16px; min-height: 44px; cursor: pointer; color: var(--muted); }

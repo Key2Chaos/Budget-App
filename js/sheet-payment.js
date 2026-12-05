@@ -5,7 +5,7 @@ import { db } from './db.js';
 import * as C from './calc.js';
 import * as M from './model.js';
 import { normalizeEntry, normalizeTags, cleanTag } from './schema.js';
-import { showSheet, STARTER_TAGS, state, $, esc, uid, money, fmtDate, toast, allTags, hasTag, sheet, closeSheet, newGroup } from './core.js';
+import { saveSettings, showSheet, STARTER_TAGS, state, $, esc, uid, money, fmtDate, toast, allTags, hasTag, sheet, closeSheet, newGroup } from './core.js';
 import { accountOfPayment, openSheet } from './sheet-entry.js';
 import { snapshot, restore, partsOf, findPayment, splitPayment, joinBack, removeEmptyGroups, removedNote } from './groups.js';
 import { pickGroup } from './picker.js';
@@ -20,10 +20,11 @@ export function openPayment(p, e) {
   const income = e.type === 'income';
   const signedAmount = (income ? 1 : -1) * p.amount; // as the bank saw it
   const acct = accountOfPayment(p, e);
+  const byHand = !p.source; // logged by hand: you can say who it was paid to and from which account
   const facts = [
     ['Date', fmtDate(p.date)],
     ['Payee group', null],
-    ['Account', !acct ? 'Logged by hand' : acct === 'unknown' ? 'Imported' : M.accountName(state.settings, acct)],
+    ['Account', byHand ? '' : acct === 'unknown' ? 'Imported' : M.accountName(state.settings, acct)],
     ['Method', p.method || (p.source ? '' : e.method || '')],
     ['Bank’s text', p.note],
   ].filter(([k, v]) => v || k === 'Payee group');
@@ -45,6 +46,21 @@ export function openPayment(p, e) {
       <section class="card list">${facts.map(([k, v]) => `<div class="row static pay-fact"><span class="muted">${k}</span>
         ${k === 'Payee group' ? `<button type="button" class="link" data-open-group>${esc(e.name)}</button>` : `<span>${esc(v)}</span>`}</div>`).join('')}
       </section>
+
+      ${byHand ? `<section class="card form">
+        <label class="field"><span>Payee</span>
+          <input name="payee" list="dl-payees" placeholder="${esc(e.name)}" value="${esc(p.payee ? M.keyTitle(state.settings, p.payee) : '')}" autocomplete="off" maxlength="60"
+            aria-label="Who it was paid ${e.type === 'income' ? 'by' : 'to'}"></label>
+        <datalist id="dl-payees">${M.payeesOf(state.settings).filter(x => !x.rule).map(x => `<option value="${esc(M.payeeTitle(x))}">`).join('')}</datalist>
+        <label class="field"><span>Account</span>
+          <select name="account" aria-label="Which account it was paid ${e.type === 'income' ? 'into' : 'from'}">
+            <option value="">None — logged by hand</option>
+            ${M.accountsOf(state.settings).filter(a => !a.archived || (acct && a.key.toLowerCase() === acct.toLowerCase()))
+              .map(a => `<option value="${esc(a.key)}" ${acct && a.key.toLowerCase() === acct.toLowerCase() ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+          </select></label>
+      </section>
+      <p class="fine pad-x">Logged by hand. Say who it was paid ${e.type === 'income' ? 'by' : 'to'} and from which account, so it shows
+        with them on Transactions, Payees and Accounts.</p>` : ''}
 
       <section class="card form">
         <label class="field"><span>Your note</span>
@@ -137,22 +153,51 @@ export function openPayment(p, e) {
       $('#payError', form).textContent = 'Your share is a percentage from 0 to 100.';
       return form.share.focus();
     }
-    await savePayment(p, e, { memo: form.memo.value.trim(), share, tags });
+    await savePayment(p, e, { memo: form.memo.value.trim(), share, tags,
+      ...(byHand ? { payeeName: form.payee.value, account: form.account.value } : {}) });
   });
 
   showSheet();
 }
 
-/** Save the payment's note, share and own tags, with Undo. */
-async function savePayment(p, e, { memo, share, tags }) {
+/**
+ * The payee key for a name typed on a payment logged by hand: a payee you already have (by its name
+ * or the bank's spelling), else a new one, put in the payment's group. { key, payees } — payees is
+ * the new list when one was added. A blank name is no payee.
+ */
+export function payeeForName(name, groupId, newId = uid) {
+  const n = String(name ?? '').replace(/\s+/g, ' ').trim();
+  if (!n) return { key: null, payees: null };
+  const lc = n.toLowerCase();
+  const found = M.payeesOf(state.settings).find(x => M.payeeTitle(x).toLowerCase() === lc)
+    || M.payeesOf(state.settings).find(x => x.keys.some(k => k.toLowerCase() === lc));
+  if (found) return { key: found.keys[0], payees: null };
+  const key = `hand:${lc}`; // never a bank's spelling, so imports don't mix it up with one
+  const existing = M.payeeByKey(state.settings, key);
+  if (existing) return { key, payees: null };
+  return { key, payees: [...M.payeesOf(state.settings), { id: newId(), name: n, keys: [key], groupId, rule: null }] };
+}
+
+/** Save the payment's note, share and own tags (and, logged by hand, its payee and account), with Undo. */
+async function savePayment(p, e, { memo, share, tags, payeeName, account }) {
   const group = state.entries.find(x => x.id === e.id);
   if (!group) return closeSheet();
   const before = snapshot([group.id]);
   const { memo: m0, share: s0, tags: t0, ...rest } = p;
   const next = { ...rest, ...(memo ? { memo } : {}), ...(share !== null ? { share } : {}), ...(tags.length ? { tags } : {}) };
-  const same = (m0 || '') === memo && (s0 ?? null) === share && (t0 || []).join() === tags.join();
+  let payees = null;
+  if (payeeName !== undefined) {
+    const pk = payeeForName(payeeName, group.id);
+    payees = pk.payees;
+    delete next.payee; delete next.account;
+    if (pk.key) next.payee = pk.key;
+    if (account) next.account = account;
+  }
+  const same = (m0 || '') === memo && (s0 ?? null) === share && (t0 || []).join() === tags.join()
+    && (p.payee || null) === (next.payee || null) && (p.account || null) === (next.account || null);
   closeSheet();
   if (same) return;
+  if (payees) { state.settings.payees = payees; await saveSettings(); }
   await db.putEntry(normalizeEntry({ ...group, payments: (group.payments || []).map(x => (x.id === p.id ? next : x)), updatedAt: new Date().toISOString() }));
   await reload();
   toast('Payment saved', { undo: async () => {

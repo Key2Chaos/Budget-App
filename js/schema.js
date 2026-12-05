@@ -166,6 +166,7 @@ export function normalizeEntry(raw) {
     noForecast: !!raw.noForecast,                  // no set schedule, and not expected again (a project, a trip)
     keepGoingFrom: isDate(raw.keepGoingFrom) ? raw.keepGoingFrom : null, // "still going" after it looked stopped
     scheduleDismissed: FREQ[raw.scheduleDismissed] ? raw.scheduleDismissed : null, // a suggested schedule you said no to
+    archived: !!raw.archived,                      // Dec 2026: hidden from lists and pickers; its payments still count
     skips: once ? [] : [...new Set(Array.isArray(raw.skips) ? raw.skips.filter(isDate) : [])].sort(), // due dates that won't be paid
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
@@ -269,6 +270,11 @@ function normalizeSettings(raw) {
   if (accounts.length) out.accounts = accounts;
   const payees = normalizePayees(raw?.payees);
   if (payees.length) out.payees = payees;
+  // "Balance now" as the total of these accounts (Dec 2026, optional): account keys
+  if (Array.isArray(raw?.balanceAccounts)) {
+    const list = [...new Set(raw.balanceAccounts.filter(k => typeof k === 'string' && k.trim()))];
+    if (list.length) out.balanceAccounts = list;
+  }
   // Groups you said aren't the same, so they aren't offered for merging again (Nov 2026, optional)
   if (Array.isArray(raw?.notSameGroups)) {
     const list = raw.notSameGroups.filter(x => Array.isArray(x) && x.length === 2 && x.every(id => typeof id === 'string' && id));

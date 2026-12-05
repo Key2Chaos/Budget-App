@@ -503,7 +503,8 @@ export const balanceOK = F => !!F.check && Bank.balancesAgree(F.fmt.flip ? F.che
  * yourself is left alone.
  */
 export function balanceByDefault(F) {
-  if (!F.check) return false;
+  if (!F.check || M.balanceTotal(state.settings)) return false; // Balance now adds up accounts you chose
+
   const bal = state.settings.balance;
   if (!bal) return true;
   return !!bal.account && bal.account.toLowerCase() === F.account.toLowerCase() && F.check.latest.date >= bal.date;
@@ -672,7 +673,7 @@ export function openImport() {
         ${accountKeys().length ? `<label class="field"><span>Account</span>
           <select id="impAccountPick${sfx}" data-account-pick="${i}" data-guess="${esc(F.guess)}" aria-label="Account${many ? ` for ${esc(F.fileName)}` : ''}">
             ${!F.chosen && !F.newAccount ? '<option value="" selected disabled>Choose an account…</option>' : ''}
-            ${accountKeys().map(k => `<option value="${esc(k)}" ${F.chosen && !F.newAccount && k === F.account ? 'selected' : ''}>${esc(accountName(k))}</option>`).join('')}
+            ${accountKeys().filter(k => !M.accountByKey(state.settings, k)?.archived || k === F.account).map(k => `<option value="${esc(k)}" ${F.chosen && !F.newAccount && k === F.account ? 'selected' : ''}>${esc(accountName(k))}</option>`).join('')}
             <option value="${NEW_ACCOUNT}" ${F.newAccount ? 'selected' : ''}>New account…</option>
           </select></label>` : ''}
         ${F.newAccount ? `<label class="field"><span>${accountKeys().length ? 'New account' : 'Account'}</span>
@@ -689,7 +690,9 @@ export function openImport() {
             <button type="button" data-flip="0" data-file="${i}" class="${F.fmt.flip ? '' : 'on'}" aria-label="Money out is shown as minus">− (minus)</button>
             <button type="button" data-flip="1" data-file="${i}" class="${F.fmt.flip ? 'on' : ''}" aria-label="Money out is shown as plus">+ (plus)</button>
           </div></div>
-        ${ok ? `<label class="field toggle"><span>Set “Balance now”<br><span class="muted small-text">${money(F.check.latest.balance)} on ${esc(fmtDate(F.check.latest.date))} · used by Until payday</span></span>
+        ${ok && M.balanceTotal(state.settings) ? `<p class="fine">Its balance, ${money(F.check.latest.balance)} on ${esc(fmtDate(F.check.latest.date))}, is saved
+          on the account${M.inBalance(state.settings, F.account || '') ? ' and counts in “Balance now”' : ''}.</p>`
+        : ok ? `<label class="field toggle"><span>Set “Balance now”<br><span class="muted small-text">${money(F.check.latest.balance)} on ${esc(fmtDate(F.check.latest.date))} · used by Until payday</span></span>
           <input type="checkbox" id="impBalance${sfx}" data-balance="${i}" ${F.useBalance ? 'checked' : ''}></label>` : ''}
       </section>
       <p class="fine pad-x">${F.orderDetected ? 'Date order detected from the file.' : '<strong>Check the date order:</strong> this file could be read either way.'}

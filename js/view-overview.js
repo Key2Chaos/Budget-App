@@ -3,8 +3,10 @@ import * as C from './calc.js';
 import * as Bank from './bank.js';
 import { buildChart, attachChart } from './chart.js';
 import * as R from './reports.js';
+import * as M from './model.js';
 import { backupDue, BACKUP_CHANGES, localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
 import { accountName } from './importer.js';
+import { accountOfPayment } from './sheet-entry.js';
 
 export let chartCtl = null;
 export let chartData = [];
@@ -96,8 +98,8 @@ export function renderOverview() {
 
   // Groups whose bank payments say something's changed: stopped coming, or on a schedule after all
   const checks = [
-    ...entries.filter(e => !e.partOf && C.looksStopped(e, today)).map(e => ({ e, stopped: C.stoppedAfter(e, today) })),
-    ...entries.filter(e => !e.partOf).map(e => ({ e, schedule: Bank.suggestSchedule(e, today) })).filter(x => x.schedule),
+    ...entries.filter(e => !e.partOf && !e.archived && C.looksStopped(e, today)).map(e => ({ e, stopped: C.stoppedAfter(e, today) })),
+    ...entries.filter(e => !e.partOf && !e.archived).map(e => ({ e, schedule: Bank.suggestSchedule(e, today) })).filter(x => x.schedule),
   ];
 
   // Upcoming automatic payments (next 14 days) — manual ones are in "To pay" above
@@ -139,13 +141,27 @@ export function renderOverview() {
   // Breakdown of this month's expenses, by category, tag or group
   const byTag = state.breakdown === 'tag';
   const byGroup = state.breakdown === 'group';
+  // By payee, account or method: each group's amount shared out by its payments (see R.splitByPayments)
+  const byPays = ['payee', 'account', 'method'].includes(state.breakdown) ? state.breakdown : null;
   const cats = {};
   const groupIds = {}; // breakdown by payee group: name → the group's id, to open its transactions
   // month: what this calendar month costs (incl. one-offs); year: 12 × today's monthly rate;
   // last 12 months: what each of those months came to
   const amountOf = e => (yearly ? 12 * R.monthlyAt(e, today) : lastYear ? R.lastYearAmount(e, now) : C.monthAmount(e, now.getFullYear(), now.getMonth()));
   const add = (k, v) => { if (v > 0.005) cats[k] = (cats[k] || 0) + v; };
-  for (const e of entries) {
+  const NO_ACCOUNT = 'No account recorded', NOT_SET = 'Method not set';
+  const payLabels = {
+    payee: { keyOf: (p, e) => (p.payee ? M.keyTitle(state.settings, p.payee) : e.name), fallbackOf: e => e.name },
+    account: { keyOf: (p, e) => { const a = accountOfPayment(p, e); return !a ? 'By hand' : a === 'unknown' ? NO_ACCOUNT : accountName(a); }, fallbackOf: () => NO_ACCOUNT },
+    method: { keyOf: (p, e) => p.method || e.method || NOT_SET, fallbackOf: e => e.method || NOT_SET },
+  };
+  if (byPays) {
+    const span = yearly || lastYear
+      ? { from: C.iso(new Date(months12[0].y, months12[0].m, 1)), to: C.iso(new Date(months12[11].y, months12[11].m + 1, 0)) }
+      : { from: C.iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: C.iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
+    for (const [k2, v] of R.splitByPayments(entries, { amountOf, ...payLabels[byPays], ...span })) cats[k2] = v;
+  }
+  for (const e of byPays ? [] : entries) {
     if (e.type !== 'expense') continue;
     const v = amountOf(e);
     if (!byTag) {
@@ -166,9 +182,10 @@ export function renderOverview() {
     }
   }
   const allCats = Object.entries(cats).sort((a, b) => b[1] - a[1]);
-  // By group there can be dozens: the biggest 12, and the rest together
-  const catList = byGroup && allCats.length > 13
-    ? [...allCats.slice(0, 12), [`${allCats.length - 12} other payee groups`, allCats.slice(12).reduce((n, x) => n + x[1], 0)]]
+  // By group or payee there can be dozens: the biggest 12, and the rest together
+  const many = { group: 'payee groups', payee: 'payees', account: 'accounts', method: 'methods' }[state.breakdown];
+  const catList = many && allCats.length > 13
+    ? [...allCats.slice(0, 12), [`${allCats.length - 12} other ${many}`, allCats.slice(12).reduce((n, x) => n + x[1], 0)]]
     : allCats;
   const catMax = catList.length ? catList[0][1] : 1;
   // Clicking a figure opens the Transactions tab filtered to match (see drillDown in view-transactions.js)
@@ -262,7 +279,8 @@ export function renderOverview() {
       </div></section>` : ''}
 
     ${pd ? (() => {
-      const bal = state.settings.balance;
+      const total = M.balanceTotal(state.settings); // the accounts you chose, from their statements
+      const bal = total || state.settings.balance;
       const balAge = bal ? C.daysBetween(bal.date, today) : 0;
       let running = bal ? bal.amount : 0;
       const rows = pd.items.map(i => {
@@ -277,11 +295,17 @@ export function renderOverview() {
       const leftAtEnd = bal ? bal.amount + pd.net : null;
       return `<section class="card" data-col="side">
         <div class="card-head"><h3>Until payday</h3><span class="muted">${esc(pd.main.name)} · ${fmtDate(pd.payday)} · ${relDays(pd.days)}</span></div>
-        <label class="row static balance-row">
+        ${total ? `<div class="row static balance-row">
           <div class="row-main"><div class="row-title">Balance now</div>
-            <div class="row-sub">${bal ? `${bal.account ? `from the ${esc(accountName(bal.account))} statement,` : 'entered'} ${relDays(-balAge)}${balAge > 2 ? ' — update it for accuracy' : ''}` : 'Optional — see what’s left after each payment'}</div></div>
+            <div class="row-sub">${esc(total.keys.map(accountName).join(' + '))} · from statements, ${relDays(-balAge)}${balAge > 2 ? ' — import newer ones for accuracy' : ''}
+              · <button type="button" class="link small-link" data-action="open-accounts">Change</button></div></div>
+          <span class="balance-total">${money(total.amount)}</span>
+        </div>` : `<label class="row static balance-row">
+          <div class="row-main"><div class="row-title">Balance now</div>
+            <div class="row-sub">${bal ? `${bal.account ? `from the ${esc(accountName(bal.account))} statement,` : 'entered'} ${relDays(-balAge)}${balAge > 2 ? ' — update it for accuracy' : ''}` : 'Optional — see what’s left after each payment'}${
+              M.accountsOf(state.settings).some(a => a.balance && !a.archived) ? ' · or add up <button type="button" class="link small-link" data-action="open-accounts">your accounts</button>' : ''}</div></div>
           <input id="balance" inputmode="decimal" placeholder="0.00" value="${bal ? bal.amount.toFixed(2) : ''}" aria-label="Current balance">
-        </label>
+        </label>`}
         <div class="pd-summary">
           <div><span class="k">Going out</span><span class="v out">${money(pd.out)}</span></div>
           ${pd.in ? `<div><span class="k">Coming in</span><span class="v pos">${money(pd.in)}</span></div>` : ''}
@@ -366,17 +390,19 @@ export function renderOverview() {
     </section>` : ''}
 
     ${catList.length ? `<section class="card">
-      <div class="card-head"><h3>Where it goes</h3>
-        <div class="seg small">
-          <button data-action="breakdown" data-by="category" class="${byTag || byGroup ? '' : 'on'}">Category</button>
-          <button data-action="breakdown" data-by="group" class="${byGroup ? 'on' : ''}">Payee group</button>
-          <button data-action="breakdown" data-by="tag" class="${byTag ? 'on' : ''}">Tag</button>
-        </div></div>
-      <p class="fine">${yearly ? 'Per year at today’s rates' : lastYear ? esc(lastYearLabel) : 'This month'}${byTag ? ' · something with several tags counts towards each' : ''}</p>
+      <div class="card-head"><h3>Where it goes</h3></div>
+      <div class="seg small breakdown-seg" role="group" aria-label="Where it goes, by">
+        ${[['category', 'Category'], ['group', 'Payee group'], ['tag', 'Tag'], ['payee', 'Payee'], ['account', 'Account'], ['method', 'Method']].map(([v, l]) =>
+          `<button data-action="breakdown" data-by="${v}" class="${(state.breakdown || 'category') === v ? 'on' : ''}">${l}</button>`).join('')}
+      </div>
+      <p class="fine">${yearly ? 'Per year at today’s rates' : lastYear ? esc(lastYearLabel) : 'This month'}${byTag ? ' · something with several tags counts towards each'
+        : byPays ? ` · each payee group shared out by its payments${state.breakdown === 'account' ? '; bills with none imported yet are under “No account recorded”' : ''}` : ''}</p>
       <div class="cats">${catList.map(([name, v]) => {
         // "Untagged" and "12 other payee groups" are made up of several things, so they don't open
         const target = byTag ? (name.startsWith('#') ? { kind: 'tag', value: name.slice(1) } : null)
           : byGroup ? (groupIds[name] ? { kind: 'group', value: groupIds[name] } : null)
+          : byPays ? (catList.length === allCats.length || allCats.slice(0, 12).some(x => x[0] === name)) && name !== NO_ACCOUNT && name !== NOT_SET
+            ? { kind: byPays, value: name } : null
           : { kind: 'category', value: name };
         const tag = target ? 'button' : 'div';
         return `
