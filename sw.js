@@ -41,6 +41,7 @@ const ASSETS = [
   './js/sheet-columns.js',
   './js/up.js',
   './js/sheet-up.js',
+  './js/a11y.js',
   './fonts/AtkinsonHyperlegibleNext-latin.woff2',
   './fonts/AtkinsonHyperlegibleNext-latin-ext.woff2',
   './fonts/AtkinsonHyperlegibleMono-latin.woff2',

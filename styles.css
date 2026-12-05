@@ -940,3 +940,35 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 0.5px s
 .bar.done span { background: var(--pos); }
 .goal-src[hidden] { display: none; }
 .cat.goal { width: 100%; }
+
+/* ---------- Screen readers: amounts say "minus", "plus", "about" (js/a11y.js) ---------- */
+.say::before {
+  content: attr(data-say) " ";
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ---------- Ledger, finished: buttons fit their text on a computer, links are 44px to tap ---------- */
+@media (min-width: 900px) {
+  main .btn:not(.small), #sheet .btn:not(.small) { width: fit-content; min-width: 16em; max-width: 100%; }
+  .empty .btn { margin-left: auto; margin-right: auto; }
+}
+.card-head .link, .tx-origin .link, .archived-link .link, .ro-drill, .group-title .small-link, .pad-x > .link {
+  min-height: var(--tap); display: inline-flex; align-items: center; margin-top: -10px; margin-bottom: -10px;
+}
+.archived-link .link { margin: 0; }
+
+/* ---------- Tablets (768–899px): a side rail instead of the bottom tabs ---------- */
+@media (min-width: 768px) and (max-width: 899px) {
+  :root { --rail-w: 88px; }
+  body { padding-left: var(--rail-w); padding-bottom: 32px; }
+  .tabbar {
+    top: 0; right: auto; width: var(--rail-w); height: 100%;
+    flex-direction: column; justify-content: flex-start; gap: 4px;
+    padding: calc(env(safe-area-inset-top) + 16px) 8px calc(env(safe-area-inset-bottom) + 16px);
+    border-top: 0; border-right: 0.5px solid var(--line);
+  }
+  .tabbar button { flex: none; height: 64px; border-radius: 12px; font-size: 12px; text-align: center; line-height: 1.15; }
+  .tabbar button.active { background: var(--accent-tint); color: var(--accent-strong); }
+  #toast { left: calc(50% + var(--rail-w) / 2); }
+}

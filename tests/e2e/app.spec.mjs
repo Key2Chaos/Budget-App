@@ -136,3 +136,31 @@ test('sheets open with focus on the title, not a button (no stray focus box)', a
   await page.locator('.row[data-action=edit]').first().click();
   await expect.poll(focused).toBe('H2:Edit payee group');
 });
+
+test('screen readers: amounts say minus or plus, and segmented controls say which is on', async ({ page }) => {
+  await openWithSample(page);
+  const amt = page.locator('.row-amt.out').first();
+  await expect(amt.locator('.say').first()).toHaveAttribute('data-say', 'minus');
+  await expect(amt.locator('.say [aria-hidden=true]').first()).toHaveText('−');
+  expect(await amt.evaluate(el => getComputedStyle(el.querySelector('.say'), '::before').content)).toBe('"minus "');
+  expect(await amt.innerText()).toMatch(/^−/);                                      // what you see and copy is unchanged
+  await expect(page.locator('[data-action=period][data-period=month]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-action=period][data-period=year]').click();
+  await expect(page.locator('[data-action=period][data-period=year]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-action=period][data-period=month]')).toHaveAttribute('aria-pressed', 'false');
+  // in a sheet too
+  await tab(page, 'txns');
+  await page.locator('.tx-name').first().click();
+  await expect(page.locator('#payment .pay-big .say')).toHaveCount(1);
+});
+
+test('a tablet gets a side rail instead of the bottom tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await openWithSample(page);
+  const bar = await page.locator('.tabbar').boundingBox();
+  expect(bar.x).toBe(0);
+  expect(bar.width).toBeLessThan(100);
+  expect(bar.height).toBeGreaterThan(1000);
+  await expect(page.locator('.tabbar [data-tab=payees]')).toBeHidden();             // the computer's extra pages stay in Settings
+  await expectNoHorizontalScroll(page);
+});

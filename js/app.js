@@ -2,7 +2,7 @@
 import { db } from './db.js';
 import * as C from './calc.js';
 import { APP_ID, SCHEMA_VERSION, migrateBackup } from './schema.js';
-import { state, $, esc, uid, fmtCache, fmtDate, toast, saveSettings, view, wideScreen, panelScreen, panelOpen, showSheet } from './core.js';
+import { state, $, esc, uid, fmtCache, fmtDate, toast, saveSettings, view, sheet, wideScreen, panelScreen, panelOpen, showSheet } from './core.js';
 import { reload, render } from './render.js';
 import { renderEntries } from './view-entries.js';
 import { txActions, txInput, txChange, drillDown } from './view-transactions.js';
@@ -21,6 +21,7 @@ import { openTidy } from './sheet-tidy.js';
 import { sweepEmptyGroups, removedNote } from './groups.js';
 import * as Bank from './bank.js';
 import { initShortcuts, openShortcuts } from './shortcuts.js';
+import { watchA11y } from './a11y.js';
 import { exportBackup, exportCSV, exportCalendar, importBackup, sampleEntries } from './backup.js';
 
 /** Change one group, save it and say what happened. */
@@ -200,6 +201,7 @@ document.querySelector('.tabbar').addEventListener('click', ev => {
 $('#addBtn').addEventListener('click', () => openSheet());
 $('#keysBtn').addEventListener('click', () => openShortcuts());
 initShortcuts();
+watchA11y(view, sheet);
 // The chart is drawn at a different size on computers, and Payee groups is a table there, so redraw
 // when the window crosses the breakpoint
 wideScreen.addEventListener('change', () => {
