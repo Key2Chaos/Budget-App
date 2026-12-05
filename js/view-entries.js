@@ -56,7 +56,7 @@ export function renderEntries() {
       ? `<div class="row-tags">${e.tags.map(t => `<span class="chip tiny">#${esc(t)}</span>`).join('')}</div>` : '';
     return `<button class="row" data-action="edit" data-id="${e.id}">
       <div class="row-main"><div class="row-title">${esc(e.name)}</div><div class="row-sub">${sub}</div>${tags}</div>
-      <div class="row-amt ${inc ? 'pos' : 'neg'}">${signed(e, full * C.shareOf(e))}${notes.map(n => `<small>${n}</small>`).join('')}</div>
+      <div class="row-amt ${inc ? 'pos' : 'out'}">${signed(e, full * C.shareOf(e))}${notes.map(n => `<small>${n}</small>`).join('')}</div>
     </button>`;
   };
   const group = (title, items, extra = '') => items.length
@@ -134,10 +134,10 @@ function groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals })
       <td class="g-cat">${cell(r, 'category', r.e.category ? esc(r.e.category) : '<span class="cell-add">+ category</span>', 'Change category')}</td>
       <td class="g-sched">${esc(r.schedule)}${r.e.manual && !r.ended ? '<small>paid by hand</small>' : ''}</td>
       <td class="g-next">${r.next ? esc(fmtDate(r.next)) : none}</td>
-      <td class="g-amt ${r.inc ? 'pos' : 'neg'}">${amountEditable(r.e, today)
+      <td class="g-amt ${r.inc ? 'pos' : 'out'}">${amountEditable(r.e, today)
         ? cell(r, 'amount', signed(r.e, r.full), r.e.share < 100 ? 'Change amount (the full bill)' : 'Change amount')
         : signed(r.e, r.full)}${r.e.share < 100 ? `<small>your ${r.e.share}%</small>` : ''}</td>
-      <td class="g-per ${r.inc ? 'pos' : 'neg'}">${r.perVal > 0.004
+      <td class="g-per ${r.inc ? 'pos' : 'out'}">${r.perVal > 0.004
         ? `${r.inc ? '+' : '−'}${C.isIrregular(r.e, today) && !lastYear ? '≈' : ''}${money(r.perVal)}` : none}</td>
       <td class="g-last">${r.last ? `${esc(fmtDate(r.last.date))}<small>${money(Math.abs(r.last.amount))}</small>` : none}</td>
     </tr>`;

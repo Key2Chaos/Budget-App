@@ -115,7 +115,8 @@ input:not([type=checkbox]):not([type=radio]):focus-visible, select:focus-visible
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .pos { color: var(--pos); }
-.neg { color: var(--neg); }
+.neg { color: var(--neg); }      /* something is wrong: overdue, over budget, below zero */
+.out { color: var(--text); }     /* ordinary money out: ink with a minus sign */
 .muted { color: var(--muted); font-weight: 400; }
 .accent { color: var(--accent); }
 .danger { color: var(--neg); }
@@ -249,7 +250,7 @@ button.row:active { background: var(--fill); }
 .c-line { stroke-width: 2.2; fill: none; }
 .c-line.c-dash { stroke-dasharray: 4 4; opacity: 0.7; }
 .c-income { stroke: var(--pos); }
-.c-expense { stroke: var(--neg); }
+.c-expense { stroke: var(--text); } /* money out is ink, not red (Ledger) */
 .c-dot { fill: var(--card); stroke-width: 1.5; }
 .c-hl-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
 .c-hl-dot { fill: var(--card); stroke-width: 2.5; }
@@ -259,7 +260,7 @@ button.row:active { background: var(--fill); }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: -8px; vertical-align: -1px; }
 .legend .sw { margin-right: 0; }
 .sw.income { background: var(--pos); }
-.sw.expense { background: var(--neg); }
+.sw.expense { background: var(--text); }
 .readout { margin: 10px 16px 0; padding: 10px 12px; background: var(--fill); border-radius: 10px; }
 .ro-month { font-size: 13px; color: var(--muted); font-weight: 500; }
 .ro-grid { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -41,7 +41,7 @@ export function openPayment(p, e) {
       <button type="submit" class="link strong">Save</button>
     </div>
     <div class="sheet-body">
-      <p class="pay-big ${signedAmount < 0 ? 'neg' : 'pos'}">${signedAmount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}</p>
+      <p class="pay-big ${signedAmount < 0 ? 'out' : 'pos'}">${signedAmount < 0 ? '−' : '+'}${money(Math.abs(p.amount))}</p>
       <section class="card list">${facts.map(([k, v]) => `<div class="row static pay-fact"><span class="muted">${k}</span>
         ${k === 'Payee group' ? `<button type="button" class="link" data-open-group>${esc(e.name)}</button>` : `<span>${esc(v)}</span>`}</div>`).join('')}
       </section>

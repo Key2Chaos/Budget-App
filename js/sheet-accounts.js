@@ -38,12 +38,12 @@ export function openAccounts(openKey = null) {
         <select data-kind="${esc(a.key)}" aria-label="Type of ${name}">${Object.entries(M.ACCOUNT_KINDS).map(([k, label]) =>
           `<option value="${k}" ${a.kind === k ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       <div class="field"><span>Balance</span><span class="acct-val">${a.balance ? `${money(a.balance.amount)} <span class="muted small-text">on ${esc(fmtDate(a.balance.date))}</span>` : '<span class="muted">—</span>'}</span></div>
-      <div class="field"><span>This month</span><span class="acct-val"><span class="neg">−${money(out)}</span> · <span class="pos">+${money(inn)}</span>${transfers ? ` · ${transfers} transfer${transfers === 1 ? '' : 's'}` : ''}</span></div>
+      <div class="field"><span>This month</span><span class="acct-val"><span class="out">−${money(out)}</span> · <span class="pos">+${money(inn)}</span>${transfers ? ` · ${transfers} transfer${transfers === 1 ? '' : 's'}` : ''}</span></div>
       ${mine.length ? `<details class="imp-list acct-txns" ${openKey && lc(openKey) === lc(a.key) ? 'open' : ''}>
         <summary>${mine.length} transaction${mine.length === 1 ? '' : 's'}</summary>
         ${mine.slice(0, 100).map(x => `<div class="imp-sub"><span class="imp-date">${esc(fmtDate(x.p.date))}</span>
           <span class="imp-sub-desc">${esc(x.e.name)}${x.p.note ? ` <span class="muted">· ${esc(x.p.note)}</span>` : ''}</span>
-          <span class="imp-amt ${bankAmount(x) > 0 ? 'neg' : 'pos'}">${bankAmount(x) > 0 ? '−' : '+'}${money(Math.abs(bankAmount(x)))}</span></div>`).join('')}
+          <span class="imp-amt ${bankAmount(x) > 0 ? 'out' : 'pos'}">${bankAmount(x) > 0 ? '−' : '+'}${money(Math.abs(bankAmount(x)))}</span></div>`).join('')}
         ${mine.length > 100 ? `<p class="fine">Showing the latest 100.</p>` : ''}
       </details>` : ''}
     </section>`;

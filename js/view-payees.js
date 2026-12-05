@@ -55,7 +55,7 @@ export function renderPayeesPage() {
       <td class="p-where">${g ? `<button type="button" class="link small-link" data-action="p-group" data-id="${esc(g.id)}">${esc(g.name)}</button>`
         : `<span class="${r.payee.rule ? '' : 'p-loose'}">${esc(r.where)}</span>`}</td>
       <td class="p-count">${r.pays.length || '<span class="muted">—</span>'}</td>
-      <td class="p-total ${r.total > 0 ? 'neg' : r.total < 0 ? 'pos' : ''}">${r.pays.length ? `${r.total > 0 ? '−' : r.total < 0 ? '+' : ''}${money(Math.abs(r.total))}` : '<span class="muted">—</span>'}</td>
+      <td class="p-total ${r.total > 0 ? 'out' : r.total < 0 ? 'pos' : ''}">${r.pays.length ? `${r.total > 0 ? '−' : r.total < 0 ? '+' : ''}${money(Math.abs(r.total))}` : '<span class="muted">—</span>'}</td>
       <td class="p-last">${r.last ? esc(fmtDate(r.last)) : '<span class="muted">—</span>'}</td>
     </tr>`;
   };

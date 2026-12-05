@@ -139,7 +139,7 @@ export function groupBreakdown(entries, rows, tx, range, countable) {
 }
 
 const signedMoney = n => `${n < -0.0049 ? '−' : n > 0.0049 ? '+' : ''}${money(Math.abs(n))}`;
-const cls = n => (n < 0 ? 'neg' : 'pos');
+const cls = n => (n < 0 ? 'out' : 'pos');
 const options = (list, cur, all) => `<option value="">${all}</option>${list.map(v =>
   `<option value="${esc(v)}" ${lc(v) === lc(cur) ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
 const uniqSorted = list => [...new Map(list.filter(Boolean).map(v => [lc(v), v])).values()].sort((a, b) => a.localeCompare(b));
@@ -240,7 +240,7 @@ export function renderTransactions() {
       <div class="tx-main">
         <div class="tx-sum">
           <span><strong>${rows.length}</strong> payment${rows.length === 1 ? '' : 's'}</span>
-          ${out ? `<span>Out <strong class="neg">${money(out)}</strong></span>` : ''}
+          ${out ? `<span>Out <strong class="out">${money(out)}</strong></span>` : ''}
           ${inn ? `<span>In <strong class="pos">${money(inn)}</strong></span>` : ''}
           ${out && inn ? `<span>Net <strong class="${cls(inn - out)}">${signedMoney(inn - out)}</strong></span>` : ''}
           ${shared ? '<span class="muted">your share</span>' : ''}

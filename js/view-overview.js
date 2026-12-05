@@ -117,7 +117,7 @@ export function renderOverview() {
             <div class="row-sub">${b.once ? 'One-off' : esc(C.FREQ[C.freqOn(b.e, today)].label)} · ${fmtDate(b.due)} · ${relDays(C.daysBetween(today, b.due))}</div>
             ${b.once ? '' : `<div class="bar" aria-hidden="true"><span style="width:${Math.round((100 * b.byNow) / b.amount)}%"></span></div>`}
           </div>
-          <div class="row-amt neg">−${money(b.amount)}${b.once ? '' : `<small>${money(b.byNow)} by now</small>`}</div>
+          <div class="row-amt out">−${money(b.amount)}${b.once ? '' : `<small>${money(b.byNow)} by now</small>`}</div>
         </button>`;
   const later = aside.bills.filter(b => !aside.soon.includes(b));
 
@@ -193,7 +193,7 @@ export function renderOverview() {
             <div class="row-title">${esc(e.name)}</div>
             <div class="row-sub ${overdue ? 'neg' : ''}">${overdue ? 'Overdue · was due ' : 'Due '}${fmtDate(due)} · ${relDays(C.daysBetween(today, due))}</div>
           </button>
-          <div class="row-amt ${e.type === 'income' ? 'pos' : 'neg'}">${signed(e, dueAmount(e, due))}</div>
+          <div class="row-amt ${e.type === 'income' ? 'pos' : 'out'}">${signed(e, dueAmount(e, due))}</div>
           <div class="pay-btns">
             <button class="btn small" data-action="mark-paid" data-id="${e.id}" data-due="${due}">${e.type === 'income' ? 'Received' : 'Mark paid'}</button>
             <button class="btn small" data-action="skip-due" data-id="${e.id}" data-due="${due}" aria-label="Skip ${esc(e.name)} due ${esc(fmtDate(due))}">Skip</button>
@@ -233,7 +233,7 @@ export function renderOverview() {
         const t = yearly || lastYear ? yr : cur;
         return `<div class="summary-grid">
         <button class="drill-fig" ${drill({ kind: 'type', value: 'income', label: `Income · ${periodWords}`, amount: t.income })}><span class="k">Income</span><span class="v pos">${money(t.income)}</span></button>
-        <button class="drill-fig" ${drill({ kind: 'type', value: 'expense', label: `Expenses · ${periodWords}`, amount: t.expense })}><span class="k">Expenses</span><span class="v neg">${money(t.expense)}</span></button>
+        <button class="drill-fig" ${drill({ kind: 'type', value: 'expense', label: `Expenses · ${periodWords}`, amount: t.expense })}><span class="k">Expenses</span><span class="v out">${money(t.expense)}</span></button>
         <div class="net"><span class="k">${filtered ? 'Net for these tags' : 'Left over'}</span><span class="v ${t.net >= 0 ? 'pos' : 'neg'}">${money(t.net)}</span></div>
       </div>`;
       })()}
@@ -269,7 +269,7 @@ export function renderOverview() {
         return `<div class="pd-row">
           <span class="pd-date">${i.overdue ? '<span class="neg">Overdue</span>' : esc(dayShort.format(C.parse(i.date)))}</span>
           <span class="pd-name">${esc(i.e.name)}</span>
-          <span class="pd-amt ${i.amount < 0 ? 'neg' : 'pos'}">${i.amount < 0 ? '−' : '+'}${i.e.variable ? '≈' : ''}${money(Math.abs(i.amount))}</span>
+          <span class="pd-amt ${i.amount < 0 ? 'out' : 'pos'}">${i.amount < 0 ? '−' : '+'}${i.e.variable ? '≈' : ''}${money(Math.abs(i.amount))}</span>
           ${bal ? `<span class="pd-left ${running < 0 ? 'neg' : ''}">${money(running)}</span>` : ''}
         </div>`;
       }).join('');
@@ -282,7 +282,7 @@ export function renderOverview() {
           <input id="balance" inputmode="decimal" placeholder="0.00" value="${bal ? bal.amount.toFixed(2) : ''}" aria-label="Current balance">
         </label>
         <div class="pd-summary">
-          <div><span class="k">Going out</span><span class="v neg">${money(pd.out)}</span></div>
+          <div><span class="k">Going out</span><span class="v out">${money(pd.out)}</span></div>
           ${pd.in ? `<div><span class="k">Coming in</span><span class="v pos">${money(pd.in)}</span></div>` : ''}
           ${bal ? `<div><span class="k">Left before payday</span><span class="v ${leftAtEnd < 0 ? 'neg' : 'pos'}">${money(leftAtEnd)}</span></div>` : ''}
         </div>
@@ -346,7 +346,7 @@ export function renderOverview() {
             <div class="row-title">${esc(e.name)}</div>
             <div class="row-sub">${fmtDate(due)} · ${relDays(C.daysBetween(today, due))}${e.method ? ' · ' + esc(e.method) : ''}</div>
           </div>
-          <div class="row-amt ${e.type === 'income' ? 'pos' : 'neg'}">${signed(e, dueAmount(e, due))}</div>
+          <div class="row-amt ${e.type === 'income' ? 'pos' : 'out'}">${signed(e, dueAmount(e, due))}</div>
         </button>`).join('')}
       </div></section>` : ''}
 

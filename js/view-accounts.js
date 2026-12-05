@@ -38,7 +38,7 @@ export function renderAccountsPage() {
       <td class="a-kind"><select data-acct-kind="${esc(r.a.key)}" aria-label="Type of ${name}">${Object.entries(M.ACCOUNT_KINDS).map(([k, label]) =>
         `<option value="${k}" ${r.a.kind === k ? 'selected' : ''}>${label}</option>`).join('')}</select></td>
       <td class="a-bal">${r.a.balance ? `${money(r.a.balance.amount)}<small>on ${esc(fmtDate(r.a.balance.date))}</small>` : none}</td>
-      <td class="a-out neg">${r.out ? `−${money(r.out)}` : none}</td>
+      <td class="a-out out">${r.out ? `−${money(r.out)}` : none}</td>
       <td class="a-in pos">${r.inn ? `+${money(r.inn)}` : none}${r.transfers ? `<small>${r.transfers} transfer${r.transfers === 1 ? '' : 's'}</small>` : ''}</td>
       <td class="a-count">${r.count || none}</td>
       <td class="a-last">${r.last ? esc(fmtDate(r.last)) : none}</td>
@@ -56,7 +56,7 @@ export function renderAccountsPage() {
       </tr></thead>
       <tbody>${rows.map(tr).join('')}</tbody>
       ${rows.length > 1 ? `<tfoot><tr><td class="a-name">All accounts</td><td></td><td></td>
-        <td class="a-out neg">${out ? `−${money(out)}` : none}</td><td class="a-in pos">${inn ? `+${money(inn)}` : none}</td>
+        <td class="a-out out">${out ? `−${money(out)}` : none}</td><td class="a-in pos">${inn ? `+${money(inn)}` : none}</td>
         <td class="a-count">${rows.reduce((n, r) => n + r.count, 0)}</td><td></td><td></td></tr></tfoot>` : ''}
     </table></section>
     <p class="fine">${esc(monthLong.format(new Date()))}, as your statements show it: transfers between your own accounts aren’t
