@@ -315,7 +315,7 @@ test('Where it goes opens the payments behind a figure, with how the Overview co
   // the panel is open, and its Overview column adds up to the figure clicked
   const panel = page.locator('.tx-groups');
   await expect(panel).toHaveAttribute('open', '');
-  await expect(panel.locator('.tx-g-total span').nth(2)).toHaveText(`−${figure}`);
+  await expect(panel.locator('.tx-g-total > span').nth(2)).toHaveText(`−${figure}`);
   await expectNoHorizontalScroll(page);
   await shot(page, 'transactions-drill');
 

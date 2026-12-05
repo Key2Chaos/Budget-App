@@ -2,7 +2,7 @@
 import { db } from './db.js';
 import * as C from './calc.js';
 import { APP_ID, SCHEMA_VERSION, migrateBackup } from './schema.js';
-import { state, $, esc, uid, fmtCache, fmtDate, toast, saveSettings, view, wideScreen, panelScreen, panelOpen, showSheet } from './core.js';
+import { state, $, esc, uid, fmtCache, fmtDate, toast, saveSettings, view, sheet, wideScreen, panelScreen, panelOpen, showSheet } from './core.js';
 import { reload, render } from './render.js';
 import { renderEntries } from './view-entries.js';
 import { txActions, txInput, txChange, drillDown } from './view-transactions.js';
@@ -11,7 +11,10 @@ import { accountActions, accountChange } from './view-accounts.js';
 import { openSheet, switchGroup, setSkip } from './sheet-entry.js';
 import { startCellEdit } from './cell-edit.js';
 import { manageBudgets } from './sheet-budgets.js';
-import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport } from './importer.js';
+import { manageGoals } from './sheet-goals.js';
+import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport, refreshFromUp } from './importer.js';
+import { openUp } from './sheet-up.js';
+import { openHelp, openNews, dismissNews, markNewsSeenIfNew } from './help.js';
 import { openManage } from './sheet-labels.js';
 import { openAccounts } from './sheet-accounts.js';
 import { openPayees } from './sheet-payees.js';
@@ -19,6 +22,7 @@ import { openTidy } from './sheet-tidy.js';
 import { sweepEmptyGroups, removedNote } from './groups.js';
 import * as Bank from './bank.js';
 import { initShortcuts, openShortcuts } from './shortcuts.js';
+import { watchA11y } from './a11y.js';
 import { exportBackup, exportCSV, exportCalendar, importBackup, sampleEntries } from './backup.js';
 
 /** Change one group, save it and say what happened. */
@@ -54,8 +58,10 @@ const actions = {
   'cell-edit': t => startCellEdit(t),
   drill: t => { const d = t.dataset; drillDown({ kind: d.kind, value: d.value, period: d.period, type: d.type, label: d.label,
     amount: d.amount === '' ? null : Number(d.amount), note: d.note }); },
+  'chart-mode': t => { state.chartMode = t.dataset.mode; state.sel = null; render(); },
   range: t => { state.range = t.dataset.range === 'all' ? 'all' : Number(t.dataset.range); state.sel = null; render(); },
   filter: t => { state.filter = t.dataset.filter; render(); },
+  'show-archived': () => { state.showArchived = !state.showArchived; window.scrollTo(0, 0); render(); },
   // Payee groups table: click a heading to sort by it, again to turn it round (names A–Z, amounts biggest first)
   'grp-sort': t => {
     const k = t.dataset.key, s = state.groupSort;
@@ -71,16 +77,22 @@ const actions = {
   },
   'manage-labels': () => openManage('category'),
   'manage-budgets': manageBudgets,
+  'manage-goals': t => manageGoals(t.dataset.id || null),
   'import-bank': () => $('#bankFile').click(),
   shortcuts: () => openShortcuts(),
   'rename-account': t => renameAccount(t.dataset.key),
   'open-accounts': () => openAccounts(),
   'open-payees': () => openPayees(),
   'open-tidy': () => openTidy(),
+  'open-up': () => openUp(),
+  'open-help': () => openHelp(),
+  'open-news': () => openNews(),
+  'dismiss-news': async () => { await dismissNews(); render(); },
+  'up-refresh': () => refreshFromUp(),
   'forget-rules': forgetRules,
   'undo-imports': openUndoImports,
   'undo-last-import': undoLastImport,
-  period: async t => { state.settings.period = t.dataset.period; await saveSettings(); render(); },
+  period: async t => { state.settings.period = t.dataset.period; await saveSettings({ quiet: true }); render(); },
   'export-csv': exportCSV,
   'export-calendar': exportCalendar,
   'mark-paid': async t => {
@@ -133,7 +145,7 @@ const actions = {
     if (!confirm('Erase ALL payee groups on this device? Export a backup first if you might need them.')) return;
     if (!confirm('Are you sure? This cannot be undone.')) return;
     await db.clearEntries();
-    Object.assign(state.settings, { lastBackup: null, budgets: [], balance: null, paydayId: null,
+    Object.assign(state.settings, { lastBackup: null, budgets: [], goals: [], balanceAccounts: [], balance: null, paydayId: null,
       ignoredTxns: [], transfers: [], accounts: [], payees: [], importLog: [] });
     await saveSettings();
     await reload();
@@ -186,12 +198,14 @@ document.querySelector('.tabbar').addEventListener('click', ev => {
   if (!b) return;
   if (state.tab === b.dataset.tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   state.tab = b.dataset.tab;
+  state.showArchived = state.showArchivedAccounts = false; // archived lists are a side trip
   window.scrollTo(0, 0);
   render();
 });
 $('#addBtn').addEventListener('click', () => openSheet());
 $('#keysBtn').addEventListener('click', () => openShortcuts());
 initShortcuts();
+watchA11y(view, sheet);
 // The chart is drawn at a different size on computers, and Payee groups is a table there, so redraw
 // when the window crosses the breakpoint
 wideScreen.addEventListener('change', () => {
@@ -226,13 +240,14 @@ panelScreen.addEventListener('change', () => { if (panelOpen() && !panelScreen.m
     const changed = entries.filter(e => before.get(e.id) !== JSON.stringify(e));
     if (changed.length) await db.putEntries(changed);
     if (skipped) console.warn(`${skipped} stored entries could not be read and were left untouched.`);
-    if (state.settings.schemaVersion !== SCHEMA_VERSION) { state.settings.schemaVersion = SCHEMA_VERSION; await saveSettings(); }
+    if (state.settings.schemaVersion !== SCHEMA_VERSION) { state.settings.schemaVersion = SCHEMA_VERSION; await saveSettings({ quiet: true }); }
   } catch (e) {
     view.innerHTML = `<p class="empty-small">Couldn’t load your data: ${esc(e.message)}</p>`;
     return;
   }
   // Empty groups that moves before this version left behind
   const swept = await sweepEmptyGroups().catch(() => []);
+  await markNewsSeenIfNew(); // a new install has no news to show
   render();
   if (swept.length) toast(`Tidied up${removedNote(swept)}`);
   // Ask the browser not to evict our data (granted automatically for Home Screen apps on iOS).

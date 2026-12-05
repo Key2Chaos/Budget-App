@@ -100,7 +100,7 @@ export function pick({ title, items, suggested = [], create = null, name = '', p
 export function pickGroup({ title = 'Choose a payee group', type = 'expense', suggested = [], exclude = [], name = '', create = true } = {}) {
   const other = type === 'income' ? 'expense' : 'income';
   const label = { expense: 'Expenses', income: 'Income' };
-  const groups = state.entries.filter(e => !exclude.includes(e.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const groups = state.entries.filter(e => !exclude.includes(e.id) && !e.archived).sort((a, b) => a.name.localeCompare(b.name));
   const items = [
     ...groups.filter(e => e.type === type).map(e => ({ id: e.id, label: e.name, sub: e.category || '', section: label[type] })),
     ...groups.filter(e => e.type === other).map(e => ({ id: e.id, label: e.name, sub: e.category || '',

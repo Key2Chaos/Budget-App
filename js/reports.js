@@ -57,6 +57,58 @@ export function lastYearTotals(entries, now = new Date()) {
   return { income, expense, net: income - expense };
 }
 
+// ---------- This year vs last year ----------
+
+/**
+ * Each month's spending (or income) next to the same month a year earlier:
+ * [{ y, m, now, before, diff, pct }] for `count` months from (y, m0). pct is null when there was
+ * nothing a year earlier.
+ */
+export function yearOnYear(entries, y, m0, count, key = 'expense') {
+  const now = C.series(entries, y, m0, count);
+  const before = C.series(entries, y - 1, m0, count);
+  return now.map((d, i) => {
+    const b = before[i][key], n = d[key];
+    return { y: d.y, m: d.m, now: n, before: b, diff: n - b, pct: b > 0.005 ? ((n - b) / b) * 100 : null };
+  });
+}
+
+// ---------- Where it goes, by payee, account or method ----------
+
+/**
+ * Each expense group's amount for the period (amountOf(e)), shared out between payees, accounts or
+ * methods in proportion to its payments: those from `from` to `to` if there are any, else those in
+ * the year before `to`. A group with no payments goes to fallbackOf(e). So the parts always add up
+ * to the same Expenses figure as the other breakdowns.
+ *   keyOf(p, e) — the payee, account or method a payment counts towards.
+ * Returns [[key, amount]], biggest first.
+ */
+export function splitByPayments(entries, { amountOf, keyOf, fallbackOf, from, to }) {
+  const out = new Map();
+  const add = (k, v) => { if (v > 0.005) out.set(k, (out.get(k) || 0) + v); };
+  const yearBefore = C.addDaysISO(to, -365);
+  for (const e of entries) {
+    if (e.type !== 'expense') continue;
+    const v = amountOf(e);
+    if (!(v > 0.005)) continue;
+    const weigh = pays => {
+      const by = new Map();
+      for (const p of pays) {
+        const k = keyOf(p, e);
+        by.set(k, (by.get(k) || 0) + p.amount * C.payShareOf(p, e));
+      }
+      return [...by].filter(([, w]) => w > 0.005);
+    };
+    const all = e.payments || [];
+    let parts = weigh(all.filter(p => p.date >= from && p.date <= to));
+    if (!parts.length) parts = weigh(all.filter(p => p.date > yearBefore && p.date <= to));
+    const total = parts.reduce((n, [, w]) => n + w, 0);
+    if (!parts.length) add(fallbackOf(e), v);
+    else for (const [k, w] of parts) add(k, (v * w) / total);
+  }
+  return [...out].sort((a, b) => b[1] - a[1]);
+}
+
 // ---------- Budgets ----------
 
 /** Does an expense count towards a budget? (a group, a category or a tag, ignoring capitals) */

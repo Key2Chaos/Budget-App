@@ -10,7 +10,7 @@ import { STARTER_TAGS, canonicalLabel, categoryOptions, methodOptions, state, $,
 import { buildChart, attachChart } from './chart.js';
 import { chartTip } from './view-overview.js';
 import { pickGroup } from './picker.js';
-import { movePayments, mergeGroups, removeEmptyGroups, removedNote } from './groups.js';
+import { movePayments, mergeGroups, removeEmptyGroups, removedNote, snapshot, restore } from './groups.js';
 import { reload } from './render.js';
 import { isCatchAll, accountKeys, accountName, getRules, setRules, groupSuggestions, suggestCategory } from './importer.js';
 
@@ -274,13 +274,14 @@ export function drawGroupChart(card, entry) {
 }
 
 /**
- * Which bank account an imported payment came from: stored on newer payments; for older ones, the
- * account of the catch-all it's in, or of the import it came in with. Null when logged by hand.
+ * Which bank account a payment came from: stored on newer imported payments, and on ones logged by
+ * hand when you chose it; for older imported ones, the account of the catch-all it's in, or of the
+ * import it came in with. Null when logged by hand without an account.
  */
 export function accountOfPayment(p, entry) {
-  if (!p.source) return null;
   const key = acc => accountKeys().find(k => k.toLowerCase() === String(acc).toLowerCase()) || acc;
-  if (p.account) return key(p.account);
+  if (p.account) return key(p.account); // imported, or chosen for a payment logged by hand
+  if (!p.source) return null;
   if (entry?.catchAll && !entry.catchAll.startsWith('ungrouped|')) return key(entry.catchAll.slice(0, entry.catchAll.lastIndexOf('|')));
   const b = (state.settings.importLog || []).find(x => x.id === p.batch);
   const accs = b ? b.accounts || [b.account] : [];
@@ -471,6 +472,7 @@ export function openSheet(entry = null, tab = 'summary', draft = null) {
 
       ${isNew ? '' : `<button type="button" class="btn" data-duplicate>Duplicate payee group</button>
         <button type="button" class="btn" data-merge-group>Merge into another payee group…</button>
+        <button type="button" class="btn" data-archive>${entry.archived ? 'Unarchive payee group' : 'Archive payee group'}</button>
         <button type="button" class="btn danger-btn" data-delete>Delete payee group</button>`}
       </div>
 
@@ -634,6 +636,10 @@ export function openSheet(entry = null, tab = 'summary', draft = null) {
     }
     else if (ev.target.closest('[data-delete]')) deleteEntry(entry);
     else if (ev.target.closest('[data-merge-group]')) mergeGroup(entry);
+    else if (ev.target.closest('[data-archive]')) {
+      if (form._snap !== formSnap(form) && !confirm(`Discard your changes to “${entry.name}”?`)) return;
+      archiveGroup(state.entries.find(x => x.id === entry.id) || entry, !entry.archived);
+    }
   });
   form.addEventListener('input', ev => { if (ev.target.name === 'payamount') syncPaySign(ev.target.closest('.pay-row')); });
   form.addEventListener('submit', ev => { ev.preventDefault(); saveForm(form, entry); });
@@ -804,6 +810,27 @@ export async function saveForm(form, existing) {
  * sign flips: money out becomes a refund on income), its payees and budget follow, and this group
  * goes. For when the same company ended up in two groups, e.g. "Sq Woolworths" and "Woolworths".
  */
+/**
+ * Archive a payee group (or bring it back): hidden from the Payee groups list and the pickers, its
+ * payments still counted in the months they were paid. One still running is ended today as well,
+ * so it isn't forecast any more. With Undo.
+ */
+export async function archiveGroup(entry, on) {
+  const today = C.todayISO();
+  const running = on && entry.frequency !== 'once' && !C.isEnded(entry, today) && !(C.isIrregular(entry, today) && entry.noForecast);
+  if (on && !confirm(`Archive “${entry.name}”?\n\nIt’s hidden from Payee groups and the pickers. Its payments still count in the months they were paid.${
+    running ? ' It’s still running, so it ends today as well.' : ''}`)) return;
+  const before = snapshot([entry.id]);
+  await db.putEntry(normalizeEntry({ ...entry, archived: on, ...(running ? { endDate: today } : {}), updatedAt: new Date().toISOString() }));
+  closeSheet();
+  await reload();
+  toast(on ? `${entry.name} archived` : `${entry.name} is back in Payee groups`, { undo: async () => {
+    await restore(before);
+    await reload();
+    toast(on ? `${entry.name} unarchived` : `${entry.name} archived again`);
+  } });
+}
+
 export async function mergeGroup(entry) {
   const choice = await pickGroup({ title: `Merge ${entry.name} into`, type: entry.type, exclude: [entry.id], create: false,
     suggested: groupSuggestions(entry.name, entry.type, [entry.id]) });

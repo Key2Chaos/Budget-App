@@ -223,13 +223,18 @@ importer and the group (entry) sheet.
   once, the empty groups that earlier moves left behind.
 - **Group budgets** store the group's id as well as its name, so renaming the group keeps the budget.
 
-**Not built yet** (also in BACKLOG):
+**Built later** (Nov–Dec 2026; everything in the design is now built):
 
-- **Splits** (one transaction across groups).
-- **Choosing a payee or account for a payment logged by hand.**
-- **Archiving** groups and accounts.
-- **"Where it goes" by payee, account or method.** Only by Group is new. Breakdowns by method and
-  account are on each group's Summary, and money in and out per account is on the Accounts sheet.
-- **"Balance now" as the total of chosen accounts.** Each account stores its own latest balance;
-  *Balance now* still works as before.
+- **Splits** (one transaction across groups): from a payment's sheet, Nov 2026.
+- **A payee or account for a payment logged by hand** (Dec 2026): on its sheet. The account is
+  stored in `payment.account`, as on imported ones. A new payee typed there gets the key
+  `hand:<name>`, which no bank's text can produce, so imports never mix it up with a bank spelling.
+- **Archiving** (Dec 2026): `archived: true` on a group or an account. Archived ones leave the lists,
+  pickers and *Balance now*; their payments still count. Archiving a running group ends it today.
+- **"Where it goes" by payee, account or method** (Dec 2026): each group's figure for the period is
+  shared out in proportion to its payments in the period (or the year before, if none), so every
+  breakdown adds up to the same Expenses. `R.splitByPayments`.
+- **"Balance now" as the total of chosen accounts** (Dec 2026): `settings.balanceAccounts` lists
+  account keys; when any of them has a balance, *Balance now* is their total (`M.balanceTotal`) and
+  replaces the typed figure.
 

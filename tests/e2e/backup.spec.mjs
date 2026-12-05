@@ -67,3 +67,27 @@ test('Add to Calendar downloads the contract dates and big bills as an .ics file
   expect(ics).toMatch(/SUMMARY:Water due · /);
   await expect(page.getByText(/dates? for your calendar/)).toBeVisible();
 });
+
+test('backup reminder: comes back after 50 changes, not only after 30 days', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'settings');
+  await Promise.all([page.waitForEvent('download'), page.locator('[data-action=export]').click()]);
+  await tab(page, 'overview');
+  await expect(page.locator('.banner')).toHaveCount(0);
+  // a busy week: 49 changes is still fine, the 50th brings the reminder back
+  await page.evaluate(() => localStorage.setItem('budget-changes', '49'));
+  await tab(page, 'settings');
+  await expect(page.locator('.fine.pad-x').first()).toContainText('49 changes since');
+  await tab(page, 'overview');
+  await expect(page.locator('.banner')).toHaveCount(0);
+  await page.locator('[data-action=period][data-period=year]').click(); // a view switch isn't a change
+  await page.evaluate(() => localStorage.getItem('budget-changes')).then(v => expect(v).toBe('49'));
+  await page.locator('[data-action=edit]').first().click();
+  await page.locator('.sheet-head [type=submit]').click();
+  await expect(page.locator('.banner')).toContainText('50 changes since your last backup');
+  // backing up starts the count again
+  await tab(page, 'settings');
+  await Promise.all([page.waitForEvent('download'), page.locator('[data-action=export]').click()]);
+  await tab(page, 'overview');
+  await expect(page.locator('.banner')).toHaveCount(0);
+});

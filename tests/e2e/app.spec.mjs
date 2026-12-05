@@ -37,6 +37,24 @@ test('chart: tapping a month updates the readout', async ({ page }) => {
   await expect(page.locator('#readout .ro-month')).not.toHaveText(before);
 });
 
+test('chart: this year vs last year, month by month', async ({ page }) => {
+  await openWithSample(page);
+  const over = card(page, 'Over time');
+  await over.locator('[data-action=chart-mode][data-mode=compare]').click();
+  await expect(over.locator('.legend')).toContainText('Same month a year earlier');
+  await expect(over.locator('.c-line.c-prev').first()).toBeVisible();
+  // the readout compares the month picked with the same month a year before
+  await expect(page.locator('#readout')).toContainText('in November 2025');
+  await expect(page.locator('#readout')).toContainText(/Up|Down|Same as a year earlier/);
+  // a list of the months, newest first, with a total
+  await expect(over.locator('.yoy-row:not(.yoy-head)').first()).toContainText('Nov 2026');
+  await expect(over.locator('.yoy-total')).toContainText('12 months');
+  await expectNoHorizontalScroll(page);
+  await over.locator('[data-action=chart-mode][data-mode=flow]').click();
+  await expect(over.locator('.yoy')).toHaveCount(0);
+  await expect(over.locator('.legend')).toContainText('Income');
+});
+
 test('tag filter narrows the Overview and can be cleared', async ({ page }) => {
   await openWithSample(page);
   await page.locator('.tagbar .chip[data-tag=shared]').first().click();
@@ -117,4 +135,61 @@ test('sheets open with focus on the title, not a button (no stray focus box)', a
   await tab(page, 'entries');
   await page.locator('.row[data-action=edit]').first().click();
   await expect.poll(focused).toBe('H2:Edit payee group');
+});
+
+test('screen readers: amounts say minus or plus, and segmented controls say which is on', async ({ page }) => {
+  await openWithSample(page);
+  const amt = page.locator('.row-amt.out').first();
+  await expect(amt.locator('.say').first()).toHaveAttribute('data-say', 'minus');
+  await expect(amt.locator('.say [aria-hidden=true]').first()).toHaveText('−');
+  expect(await amt.evaluate(el => getComputedStyle(el.querySelector('.say'), '::before').content)).toBe('"minus "');
+  expect(await amt.innerText()).toMatch(/^−/);                                      // what you see and copy is unchanged
+  await expect(page.locator('[data-action=period][data-period=month]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-action=period][data-period=year]').click();
+  await expect(page.locator('[data-action=period][data-period=year]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-action=period][data-period=month]')).toHaveAttribute('aria-pressed', 'false');
+  // in a sheet too
+  await tab(page, 'txns');
+  await page.locator('.tx-name').first().click();
+  await expect(page.locator('#payment .pay-big .say')).toHaveCount(1);
+});
+
+test('a tablet gets a side rail instead of the bottom tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await openWithSample(page);
+  const bar = await page.locator('.tabbar').boundingBox();
+  expect(bar.x).toBe(0);
+  expect(bar.width).toBeLessThan(100);
+  expect(bar.height).toBeGreaterThan(1000);
+  await expect(page.locator('.tabbar [data-tab=payees]')).toBeHidden();             // the computer's extra pages stay in Settings
+  await expectNoHorizontalScroll(page);
+});
+
+test('help: the empty Overview explains how it works, and What’s new shows once after an update', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.guide li')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Try it with sample data' }).click();
+  await expect(page.locator('.news-banner')).toHaveCount(0);                        // a new install: nothing is "new"
+
+  // someone who had the app before this update
+  await page.evaluate(() => new Promise(resolve => {
+    const req = indexedDB.open('budget-pwa', 1);
+    req.onsuccess = () => {
+      const st = req.result.transaction('settings', 'readwrite').objectStore('settings');
+      st.get('settings').onsuccess = e => { const s = e.target.result; delete s.newsSeen; st.put(s, 'settings').onsuccess = resolve; };
+    };
+  }));
+  await page.reload();
+  await expect(page.locator('.news-banner')).toContainText('Savings goals');
+  await page.locator('[data-action=open-news]').click();
+  await expect(page.locator('#news .row')).toHaveCount(9);
+  await page.locator('#news [data-close]').click();
+  await expect(page.locator('.news-banner')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.summary')).toBeVisible();
+  await expect(page.locator('.news-banner')).toHaveCount(0);
+
+  await tab(page, 'settings');
+  await page.locator('[data-action=open-help]').click();
+  await expect(page.locator('#help .guide li')).toHaveCount(4);
 });

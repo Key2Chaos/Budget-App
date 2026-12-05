@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever you deploy changes so phones pick them up.
-const VERSION = 'v60';
+const VERSION = 'v61';
 const CACHE = `budget-${VERSION}`;
 const ASSETS = [
   './',
@@ -36,6 +36,13 @@ const ASSETS = [
   './js/sheet-paytags.js',
   './js/sheet-payment.js',
   './js/cell-edit.js',
+  './js/goals.js',
+  './js/sheet-goals.js',
+  './js/sheet-columns.js',
+  './js/up.js',
+  './js/sheet-up.js',
+  './js/a11y.js',
+  './js/help.js',
   './fonts/AtkinsonHyperlegibleNext-latin.woff2',
   './fonts/AtkinsonHyperlegibleNext-latin-ext.woff2',
   './fonts/AtkinsonHyperlegibleMono-latin.woff2',

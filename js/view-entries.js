@@ -16,7 +16,10 @@ export function renderEntries() {
   const per = lastYear ? ' over the last 12 months' : yearly ? '/yr' : '/mo';
   const k = yearly ? 12 : 1;
   const q = state.search.trim().toLowerCase();
+  const archived = state.entries.filter(e => e.archived).length;
+  if (!archived) state.showArchived = false;
   const list = groupsTagged()
+    .filter(e => !!e.archived === !!state.showArchived)
     .filter(e => state.filter === 'all' || e.type === state.filter)
     .filter(e => !q || [e.name, e.category, e.method, e.notes, ...(e.tags || []).map(t => '#' + t)]
       .some(f => (f || '').toLowerCase().includes(q)));
@@ -75,9 +78,12 @@ export function renderEntries() {
       <input type="search" id="search" placeholder="Search names, notes, #tags" value="${esc(state.search)}" autocomplete="off">
       ${tagBar()}
     </div>
+    ${state.showArchived ? `<p class="fine archived-note">Archived payee groups: hidden from the list and the pickers. Their payments still count in the months they were paid.</p>` : ''}
     ${list.length ? '' : `<p class="empty-small">${state.entries.length ? 'Nothing matches.' : 'No payee groups yet. Tap + to add one.'}</p>`}`;
+  const archivedLink = archived ? `<p class="pad-x archived-link"><button type="button" class="link" data-action="show-archived">${state.showArchived
+    ? '‹ Back to payee groups' : `Archived (${archived})`}</button></p>` : '';
   if (wideScreen.matches) {
-    view.innerHTML = toolbar + (list.length ? groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals }) : '');
+    view.innerHTML = toolbar + (list.length ? groupTable(list, { today, now, yearly, lastYear, perMonth, k, totals }) : '') + archivedLink;
     return;
   }
 
@@ -85,6 +91,7 @@ export function renderEntries() {
     ${group('Recurring', recurring, recurring.length ? totals : '')}
     ${group('One-off', oneOff)}
     ${group('Ended', ended)}
+    ${archivedLink}
   `;
   sectionize(view, 'grp-cols');
 }

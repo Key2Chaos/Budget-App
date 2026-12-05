@@ -7,32 +7,20 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 ## Next up
 
-| # | Item | Size | Why |
-|---|------|------|-----|
-| 1 | **Groups, next steps** ([docs/DESIGN.md](docs/DESIGN.md) section 8): choose a payee and account for payments logged by hand; archive groups and accounts; "Where it goes" by payee, account or method; Balance now as the total of chosen accounts | M | The parts of the design not built in the first round |
-
-## Soon
-
-| # | Item | Size | Why |
-|---|------|------|-----|
-| 7 | **This year vs last year.** Compare each month with the same month a year ago on the chart, or as a list | M | Fits the main goal: seeing how the budget changes |
-| 9 | **Backup reminders based on changes.** Remind after N changes since the last backup, not only after 30 days | S | Less data at risk after a busy week |
-| 10 | **Help and "What's new".** A short first-run guide, and a note after an update explaining new features | S | New features are easy to miss |
+Nothing queued. Pick from Later.
 
 ## Later
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 11 | **Face ID / passcode lock** on opening | M | Possible with WebAuthn. A lighter lock than a banking app's |
-| 13 | **Bank import, next steps:** a "which column is what" screen for unusual CSVs; presets for NAB, Westpac, ANZ, ING and Up; the Up Bank personal API for one-tap refresh; keep *Undo last import* history in backups | M | The basic importer is done (see Done) |
-| 14 | **Savings goals**: target, date and progress | M | |
+| 17 | **Bank presets, checked against real files.** The NAB, Westpac, ANZ, ING and Up layouts were built from published descriptions, not real exports; check each with a real file and adjust | S | "Which column is which?" covers any that don't match |
 | 15 | **Push notifications** for bills due or notice deadlines | L | iPhone Home Screen apps support web push, but it needs a small server |
 | 16 | **iCloud sync (CloudKit)** across devices | L | Needs an Apple Developer account ($99/yr). Today's iCloud Drive backups work without it |
 
 ## Housekeeping
 
-- Accessibility pass: VoiceOver labels on icon buttons and on amounts ("minus 86 dollars 40"), and the order of the segmented controls. (Muted-text contrast is fixed by the Ledger colours.)
-- Ledger, still to do: primary buttons fit their text on a computer, the side rail at tablet width (768px), and inline links at 44px.
+- Accessibility: try the app with VoiceOver on an iPhone (amounts and segmented controls are done; see Done).
 - Real-iPhone checklist before big releases: date pickers, the share sheet, Home Screen install, dark mode, and the notch/home-bar spacing.
 
 ## Not possible in a web app (for reference)
@@ -43,6 +31,13 @@ Size: **S** is about an hour, **M** is an afternoon, **L** is several sessions.
 
 | Date | Item |
 |------|------|
+| 2026-12-05 | **Payee groups, next steps** (D8): archive payee groups and accounts; a payee and account for payments logged by hand; "Where it goes" by payee, account or method; Balance now as the total of chosen accounts |
+| 2026-12-05 | **This year vs last year** on the Overview chart, with a list of months |
+| 2026-12-05 | **Backup reminders based on changes**: after 50 changes as well as 30 days |
+| 2026-12-05 | **Savings goals**: target, date, progress (typed in, an account, or a payee group) |
+| 2026-12-05 | **Bank import, next steps**: NAB, Westpac, ANZ, ING and Up presets; "Which column is which?" (remembered by layout); Up Bank's API for one-tap refresh; *Undo last import* history in backups |
+| 2026-12-05 | **Help and "What's new"** |
+| 2026-12-05 | **Housekeeping**: amounts spoken as "minus"/"plus"/"about", segmented controls say which is on; side rail on tablets; buttons fit their text on a computer; standalone links 44px |
 | 2026-12-05 | **Ledger look**: the Ledger design system's colours (green, light and dark), Atkinson Hyperlegible fonts with amounts in its mono face, money out in ink with red kept for overdue and over budget, nothing under 13px, 44px tap targets, focus rings on form rows, reduced motion, and "Wed 18 Nov" / Today / Yesterday in the Transactions list |
 | 2026-11-30 | **Add to Calendar** (Settings): contract notice and end dates, and bills paid quarterly or less often, as a calendar file with reminders |
 | 2026-11-30 | **Duplicate payee group** (set up the same way, starting today, without its payments) and **shorter payment logs** (the newest 12, with *Show all*) |

@@ -10,6 +10,8 @@ import { pickGroup } from './picker.js';
 import { reload, render } from './render.js';
 import { payeeOfPayment, accountOfPayment } from './sheet-entry.js';
 import { splitIds, removeEmptyGroups, removedNote } from './groups.js';
+import { askColumns, savedFormat } from './sheet-columns.js';
+import * as Up from './up.js';
 
 export let imp = null; // the import being reviewed
 const NEW_ACCOUNT = '+new'; // the account picker's "New account…"
@@ -281,47 +283,110 @@ export function knownIds() {
  * sign, and is checked against its own Balance column. Choosing several at once lets transfers
  * between them be paired up (both sides are in the same import).
  */
+/**
+ * One statement read with a format: its date order (from the file, else the region's), whether the
+ * Balance column says money out is shown as + (then it's switched), and its transactions.
+ */
+export function readStatement(fileName, rows, fmt) {
+  const detected = Bank.detectDateOrder(rows.slice(fmt.hasHeader ? 1 : 0).map(r => r[fmt.date]));
+  const order = detected || (REGION === 'US' ? 'MDY' : 'DMY');
+  // The Balance column, if there is one, checks the amounts were read the right way round
+  const asRead = Bank.toTransactions(rows, fmt, order);
+  const check = Bank.checkBalances(asRead);
+  const autoFlip = !!check && !Bank.balancesAgree(check.normal, check.pairs) && Bank.balancesAgree(check.flipped, check.pairs);
+  if (autoFlip) fmt.flip = true;
+  const txns = autoFlip ? Bank.toTransactions(rows, fmt, order) : asRead;
+  const dates = txns.map(t => t.date).sort();
+  return { fileName, rows, fmt, order, orderDetected: !!detected, check, autoFlip, txns,
+    guess: `${fmt.bank} ${fmt.kind === 'card' ? 'credit card' : 'account'}`,
+    span: dates.length ? [dates[0], dates.at(-1)] : null };
+}
+
+/** Choose a file's columns again (from the import review), then read it with them. */
+export async function rereadColumns(F) {
+  const fmt = await askColumns(F.fileName, F.rows, F.fmt);
+  if (fmt) {
+    const G = readStatement(F.fileName, F.rows, fmt);
+    Object.assign(F, { fmt: G.fmt, order: G.order, orderDetected: G.orderDetected, check: G.check, autoFlip: G.autoFlip, span: G.span });
+    if (!F.chosen) F.guess = G.guess;
+    buildImport();
+  }
+  openImport();
+}
+
 export async function startBankImport(fileList) {
   const files = [], bad = [];
   for (const file of fileList) {
     let text;
     try { text = await file.text(); } catch { bad.push(file.name); continue; }
     const rows = Bank.parseCSV(text);
-    const fmt = Bank.detectFormat(rows);
+    // Columns you chose for this layout before win; then the banks the app knows; else you're asked
+    let fmt = rows.length ? savedFormat(rows) || Bank.detectFormat(rows) : null;
+    if (!fmt && Bank.mightBeStatement(rows)) {
+      fmt = await askColumns(file.name, rows);
+      if (!fmt) { closeSheet(); continue; } // cancelled: leave this file out
+    }
     if (!fmt) { bad.push(file.name); continue; }
-    const detected = Bank.detectDateOrder(rows.slice(fmt.hasHeader ? 1 : 0).map(r => r[fmt.date]));
-    const order = detected || (REGION === 'US' ? 'MDY' : 'DMY');
-    // The Balance column, if there is one, checks the amounts were read the right way round
-    const asRead = Bank.toTransactions(rows, fmt, order);
-    const check = Bank.checkBalances(asRead);
-    const autoFlip = !!check && !Bank.balancesAgree(check.normal, check.pairs) && Bank.balancesAgree(check.flipped, check.pairs);
-    if (autoFlip) fmt.flip = true;
-    const txns = autoFlip ? Bank.toTransactions(rows, fmt, order) : asRead;
-    const dates = txns.map(t => t.date).sort();
-    files.push({ fileName: file.name, rows, fmt, order, orderDetected: !!detected, check, autoFlip, txns,
-      guess: `${fmt.bank} ${fmt.kind === 'card' ? 'credit card' : 'account'}`,
-      span: dates.length ? [dates[0], dates.at(-1)] : null });
+    files.push(readStatement(file.name, rows, fmt));
   }
   if (bad.length) {
-    const need = 'It needs a date, an amount and a description in each row (CommBank CSVs work as they are).';
+    const need = 'It needs a date, an amount and a description in each row.';
     alert(fileList.length === 1 ? `This file wasn’t recognised as a bank statement. ${need}`
       : `${bad.map(n => `“${n}”`).join(', ')} ${bad.length === 1 ? 'wasn’t' : 'weren’t'} recognised as a bank statement${files.length ? ' and will be left out' : ''}. ${need}`);
   }
   if (!files.length) return;
+  beginImport(files);
+}
 
-  // Which account each file is from is only assumed when its transactions were imported into one
-  // before; otherwise you choose one, or name a new one. Until then the file works under the name
-  // suggested from its bank (two new files of the same kind over the same dates under two names), so
-  // the review can be shown, but nothing imports until every file has an account.
+/**
+ * Bring in transactions from Up's API (Settings → Up Bank): one "statement" per Up account, under
+ * that account's name, with its balance from Up. Nothing new: says so.
+ */
+export async function refreshFromUp() {
+  toast('Asking Up for new transactions…');
+  let got;
+  try { got = await Up.fetchUp(); } catch (e) { alert(e.message); return; }
+  const known = knownIds();
+  const files = got.files.filter(x => x.rows.length).map(x => {
+    const F = readStatement(x.fileName, x.rows, Up.UP_FORMAT());
+    return { ...F, presetAccount: x.account, presetKind: x.kind, apiBalance: x.balance };
+  });
+  const fresh = files.filter(F => Bank.withIds(F.txns, findAccount(F.presetAccount) || F.presetAccount).some(t => !known.has(t.id)));
+  // balances from Up are worth keeping even when there's nothing new
+  let balances = 0;
+  for (const x of got.files) {
+    const key = findAccount(x.account);
+    if (key && Number.isFinite(x.balance.amount)) { state.settings.accounts = M.updateAccount(state.settings, key, { balance: x.balance }); balances++; }
+  }
+  if (balances) await saveSettings();
+  if (!fresh.length) {
+    got.done();
+    closeSheet();
+    render();
+    toast('Up: nothing new since last time');
+    return;
+  }
+  beginImport(fresh, { upDone: got.done });
+}
+
+/**
+ * Show the review for statements that have been read. Which account each is from is only assumed
+ * when its transactions were imported into one before (or it comes from Up, named for its Up account);
+ * otherwise you choose one, or name a new one. Until then the file works under the name suggested
+ * from its bank (two new files of the same kind over the same dates under two names), so the review
+ * can be shown, but nothing imports until every file has an account.
+ */
+export function beginImport(files, more = {}) {
   const known = knownIds();
   for (const F of files) {
     const seen = accountKeys().find(k => Bank.withIds(F.txns, k).some(t => known.has(t.id)));
-    F.account = seen || unusedName(F, files);
-    F.chosen = !!seen;
-    F.newAccount = !seen && !accountKeys().length; // no accounts yet: just a name box
+    const preset = F.presetAccount && (findAccount(F.presetAccount) || F.presetAccount);
+    F.account = seen || preset || unusedName(F, files);
+    F.chosen = !!(seen || preset);
+    F.newAccount = preset ? !findAccount(preset) : !seen && !accountKeys().length; // no accounts yet: just a name box
     delete F.txns;
   }
-  imp = { files, newGroups: new Set(), named: new Map() };
+  imp = { files, newGroups: new Set(), named: new Map(), ...more };
   // "Balance now" is one number, so at most one file sets it: the newest of those that would
   files.forEach(F => { F.useBalance = balanceByDefault(F); });
   const setters = files.filter(F => F.useBalance).sort((a, b) => b.check.latest.date.localeCompare(a.check.latest.date));
@@ -503,7 +568,8 @@ export const balanceOK = F => !!F.check && Bank.balancesAgree(F.fmt.flip ? F.che
  * yourself is left alone.
  */
 export function balanceByDefault(F) {
-  if (!F.check) return false;
+  if (!F.check || M.balanceTotal(state.settings)) return false; // Balance now adds up accounts you chose
+
   const bal = state.settings.balance;
   if (!bal) return true;
   return !!bal.account && bal.account.toLowerCase() === F.account.toLowerCase() && F.check.latest.date >= bal.date;
@@ -672,13 +738,16 @@ export function openImport() {
         ${accountKeys().length ? `<label class="field"><span>Account</span>
           <select id="impAccountPick${sfx}" data-account-pick="${i}" data-guess="${esc(F.guess)}" aria-label="Account${many ? ` for ${esc(F.fileName)}` : ''}">
             ${!F.chosen && !F.newAccount ? '<option value="" selected disabled>Choose an account…</option>' : ''}
-            ${accountKeys().map(k => `<option value="${esc(k)}" ${F.chosen && !F.newAccount && k === F.account ? 'selected' : ''}>${esc(accountName(k))}</option>`).join('')}
+            ${accountKeys().filter(k => !M.accountByKey(state.settings, k)?.archived || k === F.account).map(k => `<option value="${esc(k)}" ${F.chosen && !F.newAccount && k === F.account ? 'selected' : ''}>${esc(accountName(k))}</option>`).join('')}
             <option value="${NEW_ACCOUNT}" ${F.newAccount ? 'selected' : ''}>New account…</option>
           </select></label>` : ''}
         ${F.newAccount ? `<label class="field"><span>${accountKeys().length ? 'New account' : 'Account'}</span>
           <input id="impAccount${sfx}" data-account-name="${i}" value="${F.chosen ? esc(F.account) : ''}" placeholder="e.g. ${esc(F.account)}"
             autocomplete="off" aria-label="Account name${many ? ` for ${esc(F.fileName)}` : ''}"></label>` : ''}
         ${F.needAccount && !F.chosen ? `<p class="fine warn" id="impNeedAccount${sfx}">${F.newAccount ? 'Name this account' : 'Choose which account this statement is from'} to import it.</p>` : ''}
+        ${F.fmt.api ? `<div class="field"><span>From</span><span class="imp-cols">Up, settled transactions${F.apiBalance ? ` · balance ${money(F.apiBalance.amount)}` : ''}</span></div>` : `
+        <div class="field"><span>Columns</span><span class="imp-cols">${F.fmt.custom ? 'As you chose' : esc(F.fmt.bank === 'Bank' ? 'Found by their names' : `${F.fmt.bank} layout`)}
+          <button type="button" class="btn small" data-columns="${i}" aria-label="Choose which column is which${many ? ` in ${esc(F.fileName)}` : ''}">Change…</button></span></div>
         <div class="field"><span>Dates are</span>
           <div class="seg small grow">
             <button type="button" data-order="DMY" data-file="${i}" class="${F.order === 'DMY' ? 'on' : ''}">Day/Month</button>
@@ -688,12 +757,14 @@ export function openImport() {
           <div class="seg small grow">
             <button type="button" data-flip="0" data-file="${i}" class="${F.fmt.flip ? '' : 'on'}" aria-label="Money out is shown as minus">− (minus)</button>
             <button type="button" data-flip="1" data-file="${i}" class="${F.fmt.flip ? 'on' : ''}" aria-label="Money out is shown as plus">+ (plus)</button>
-          </div></div>
-        ${ok ? `<label class="field toggle"><span>Set “Balance now”<br><span class="muted small-text">${money(F.check.latest.balance)} on ${esc(fmtDate(F.check.latest.date))} · used by Until payday</span></span>
+          </div></div>`}
+        ${ok && M.balanceTotal(state.settings) ? `<p class="fine">Its balance, ${money(F.check.latest.balance)} on ${esc(fmtDate(F.check.latest.date))}, is saved
+          on the account${M.inBalance(state.settings, F.account || '') ? ' and counts in “Balance now”' : ''}.</p>`
+        : ok ? `<label class="field toggle"><span>Set “Balance now”<br><span class="muted small-text">${money(F.check.latest.balance)} on ${esc(fmtDate(F.check.latest.date))} · used by Until payday</span></span>
           <input type="checkbox" id="impBalance${sfx}" data-balance="${i}" ${F.useBalance ? 'checked' : ''}></label>` : ''}
       </section>
-      <p class="fine pad-x">${F.orderDetected ? 'Date order detected from the file.' : '<strong>Check the date order:</strong> this file could be read either way.'}
-        ${sample ? `First row: ${esc(sample)} → ${sampleISO ? esc(dayMonthYear.format(C.parse(sampleISO))) : 'not a valid date'}.` : ''}</p>
+      ${F.fmt.api ? '' : `<p class="fine pad-x">${F.orderDetected ? 'Date order detected from the file.' : '<strong>Check the date order:</strong> this file could be read either way.'}
+        ${sample ? `First row: ${esc(sample)} → ${sampleISO ? esc(dayMonthYear.format(C.parse(sampleISO))) : 'not a valid date'}.` : ''}</p>`}
       ${!F.check ? '' : !ok
         ? `<p class="fine pad-x warn" id="impCheck${sfx}"><strong>Check this file:</strong> the Balance column doesn’t add up with the amounts
           on ${F.check.pairs - agree} of ${F.check.pairs} rows.
@@ -824,6 +895,8 @@ export function openImport() {
     if (t.closest('[data-close]')) { imp = null; return closeSheet(); }
     const o = t.closest('[data-order]');
     if (o) { fileOf(o).order = o.dataset.order; buildImport(); return openImportKeepScroll(); }
+    const cl = t.closest('[data-columns]');
+    if (cl) return rereadColumns(fileOf(cl));
     const fl = t.closest('[data-flip]');
     if (fl) { fileOf(fl).fmt.flip = fl.dataset.flip === '1'; buildImport(); return openImportKeepScroll(); }
     const n = t.closest('[data-new]');
@@ -1100,6 +1173,16 @@ export async function applyImport() {
   state.settings.importLog = [...(state.settings.importLog || []), undo].slice(-5);
   undo.newAccounts = accounts.filter(a => !M.accountByKey(state.settings, a));
   state.settings.accounts = M.withAccounts(state.settings, accounts, kindOf);
+  // Up's accounts are savings or everyday ones, as Up says
+  for (const F of imp.files) if (F.presetKind && undo.newAccounts.includes(F.account)) {
+    state.settings.accounts = M.updateAccount(state.settings, F.account, { kind: F.presetKind });
+  }
+  // From Up: the account's balance as Up has it now
+  for (const F of imp.files) if (F.apiBalance && Number.isFinite(F.apiBalance.amount)) {
+    const acc = M.accountByKey(state.settings, F.account);
+    (undo.accountBalances ||= []).push({ key: acc.key, before: acc.balance || null });
+    state.settings.accounts = M.updateAccount(state.settings, F.account, { balance: F.apiBalance });
+  }
   // Each file with a Balance column records its account's balance
   for (const F of imp.files) if (balanceOK(F)) {
     const acc = M.accountByKey(state.settings, F.account);
@@ -1109,6 +1192,7 @@ export async function applyImport() {
     }
   }
   await saveSettings();
+  imp.upDone?.(); // Up: the next refresh starts from here
   const added = imp.newGroups.size + made.size + namedIds.size + createdCatch;
   imp = null;
   closeSheet();

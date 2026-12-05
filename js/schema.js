@@ -9,6 +9,7 @@
 import { FREQ } from './calc.js';
 import { payeeKey, guessMethod, guessAccountKind } from './bank.js';
 import { normalizeAccounts, normalizePayees } from './model.js';
+import { normalizeGoals } from './goals.js';
 
 export const APP_ID = 'budget-pwa';
 export const SCHEMA_VERSION = 5;
@@ -166,6 +167,7 @@ export function normalizeEntry(raw) {
     noForecast: !!raw.noForecast,                  // no set schedule, and not expected again (a project, a trip)
     keepGoingFrom: isDate(raw.keepGoingFrom) ? raw.keepGoingFrom : null, // "still going" after it looked stopped
     scheduleDismissed: FREQ[raw.scheduleDismissed] ? raw.scheduleDismissed : null, // a suggested schedule you said no to
+    archived: !!raw.archived,                      // Dec 2026: hidden from lists and pickers; its payments still count
     skips: once ? [] : [...new Set(Array.isArray(raw.skips) ? raw.skips.filter(isDate) : [])].sort(), // due dates that won't be paid
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
@@ -269,6 +271,26 @@ function normalizeSettings(raw) {
   if (accounts.length) out.accounts = accounts;
   const payees = normalizePayees(raw?.payees);
   if (payees.length) out.payees = payees;
+  // Column choices for statements the app didn't recognise, by layout (Dec 2026, optional; js/sheet-columns.js)
+  if (raw?.csvLayouts && typeof raw.csvLayouts === 'object' && !Array.isArray(raw.csvLayouts)) {
+    const ok = Object.entries(raw.csvLayouts).filter(([k, c]) => /^[hn]:/.test(k) && c && typeof c === 'object'
+      && ['date', 'desc'].every(r => Number.isInteger(c[r]) && c[r] >= 0)).slice(-50);
+    if (ok.length) out.csvLayouts = Object.fromEntries(ok);
+  }
+  // The last few bank imports, so "Undo last import" still works after restoring a backup (Dec 2026, optional).
+  // Each is what js/importer.js needs to take that import back; kept as it is.
+  if (Array.isArray(raw?.importLog)) {
+    const list = raw.importLog.filter(b => b && typeof b === 'object' && typeof b.id === 'string' && b.id && typeof b.at === 'string').slice(-5);
+    if (list.length) out.importLog = list;
+  }
+  // Savings goals (Dec 2026, optional; see js/goals.js)
+  const goals = normalizeGoals(raw?.goals);
+  if (goals.length) out.goals = goals;
+  // "Balance now" as the total of these accounts (Dec 2026, optional): account keys
+  if (Array.isArray(raw?.balanceAccounts)) {
+    const list = [...new Set(raw.balanceAccounts.filter(k => typeof k === 'string' && k.trim()))];
+    if (list.length) out.balanceAccounts = list;
+  }
   // Groups you said aren't the same, so they aren't offered for merging again (Nov 2026, optional)
   if (Array.isArray(raw?.notSameGroups)) {
     const list = raw.notSameGroups.filter(x => Array.isArray(x) && x.length === 2 && x.every(id => typeof id === 'string' && id));

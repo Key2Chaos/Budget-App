@@ -1,8 +1,10 @@
 // The Settings tab.
 import * as C from './calc.js';
 import * as Bank from './bank.js';
-import { localDay, CURRENCIES, state, esc, fmtDate, view, sectionize } from './core.js';
+import { changesSinceBackup } from './db.js';
+import { BACKUP_CHANGES, BACKUP_DAYS, localDay, CURRENCIES, state, esc, fmtDate, view, sectionize } from './core.js';
 import { accountKeys, accountName, entryRuleCount, hasImportData } from './importer.js';
+import { upToken, lastUpRefresh } from './up.js';
 
 export async function renderSettings() {
   const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -32,6 +34,13 @@ export async function renderSettings() {
         <div class="row-sub">${(state.settings.budgets || []).length
           ? `${state.settings.budgets.length} monthly limit${state.settings.budgets.length === 1 ? '' : 's'}`
           : 'Set monthly limits for a category, payee group or tag'}</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <button class="row" data-action="manage-goals">
+        <div class="row-main"><div class="row-title">Savings goals</div>
+        <div class="row-sub">${(state.settings.goals || []).length
+          ? `${state.settings.goals.length} goal${state.settings.goals.length === 1 ? '' : 's'}: ${esc(state.settings.goals.map(g => g.name).join(', '))}`
+          : 'Save up for something: a target, a date and your progress'}</div></div>
         <span class="chev" aria-hidden="true">›</span>
       </button>
       ${(() => {
@@ -68,7 +77,8 @@ export async function renderSettings() {
       </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </section>
-    <p class="fine pad-x">${state.entries.length} payee groups · Last backup: ${state.settings.lastBackup ? fmtDate(localDay(state.settings.lastBackup)) : 'never'}.
+    <p class="fine pad-x">${state.entries.length} payee groups · Last backup: ${state.settings.lastBackup ? `${fmtDate(localDay(state.settings.lastBackup))}${changesSinceBackup() ? ` · ${changesSinceBackup()} change${changesSinceBackup() === 1 ? '' : 's'} since` : ''}` : 'never'}.
+      You’re reminded after ${BACKUP_DAYS} days or ${BACKUP_CHANGES} changes.
       Your data is stored only on this device. Saving a backup to iCloud Drive lets you restore it on another iPhone, iPad or Mac.</p>
 
     <div class="group-title">Bank statements</div>
@@ -78,6 +88,15 @@ export async function renderSettings() {
         <div class="row-sub">Match transactions to your bills and log them as payments. CommBank and most banks. Choose several files to import them together.</div></div>
       </button>
       <input type="file" id="bankFile" accept=".csv,text/csv,text/comma-separated-values" multiple hidden>
+      ${upToken() ? `<button class="row" data-action="up-refresh">
+        <div class="row-main"><div class="row-title accent">Refresh from Up</div>
+        <div class="row-sub">${lastUpRefresh() ? `New transactions since ${esc(fmtDate(localDay(lastUpRefresh())))}, to review before they’re logged` : 'Bring in your Up transactions, to review before they’re logged'}</div></div>
+      </button>` : ''}
+      <button class="row" data-action="open-up">
+        <div class="row-main"><div class="row-title">Up Bank</div>
+        <div class="row-sub">${upToken() ? 'Connected on this device · refresh or disconnect' : 'Bank with Up? Connect once, then refresh with one tap instead of downloading statements'}</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
       ${accountKeys().length ? `<button class="row" data-action="open-accounts">
         <div class="row-main"><div class="row-title">Accounts (${accountKeys().length})</div>
         <div class="row-sub">${esc(accountKeys().map(accountName).join(', '))}</div></div>
@@ -116,6 +135,20 @@ export async function renderSettings() {
     </section>
     <p class="fine pad-x">Download a CSV from your bank's website or app first. The file is read on this device only.
       To name a payee, tap <strong>Name</strong> next to it when importing, or open <strong>Payees</strong>.</p>
+
+    <div class="group-title">Help</div>
+    <section class="card list">
+      <button class="row" data-action="open-help">
+        <div class="row-main"><div class="row-title">How it works</div>
+        <div class="row-sub">A short guide, and what the words mean</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+      <button class="row" data-action="open-news">
+        <div class="row-main"><div class="row-title">What’s new</div>
+        <div class="row-sub">The latest changes to the app</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+    </section>
 
     <div class="group-title">Storage</div>
     <section class="card list">

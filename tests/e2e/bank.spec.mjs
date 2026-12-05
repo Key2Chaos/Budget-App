@@ -651,3 +651,112 @@ test('a long list of matches is folded away: nothing to do unless you want to re
   await imp(page).locator('.sheet-head [data-apply]').click();
   await expect(page.locator('#toast')).toContainText('Logged 10 payments');           // 8 matches (Netflix skipped), the gym and the corner shop
 });
+
+test('a statement the app doesn’t know: say which column is which, and it’s remembered', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'settings');
+  const text = 'When,What,Spent,Received\n01/11/2026,COFFEE CART,4.50,\n02/11/2026,ACME REFUND,,10.00\n03/11/2026,COFFEE CART,4.50,\n';
+  await page.locator('#bankFile').setInputFiles({ name: 'mybank.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  const cols = page.locator('#columns');
+  await expect(cols.locator('h2')).toHaveText('Which column is which?');
+  await expect(cols.locator('.col-preview th').first()).toHaveText('When');
+  await expect(cols.locator('[data-header]')).toBeChecked();
+  await cols.locator('[data-ok]').click();
+  await expect(page.locator('#colError')).toContainText('Choose the date');
+  await cols.locator('[data-role=date]').selectOption({ label: 'When — 01/11/2026' });
+  await cols.locator('[data-role=desc]').selectOption({ label: 'What — COFFEE CART' });
+  await cols.locator('[data-split]').check();
+  await cols.locator('[data-role=debit]').selectOption({ label: 'Spent — 4.50' });
+  await cols.locator('[data-role=credit]').selectOption({ index: 4 });
+  await cols.locator('[data-ok]').click();
+  await expect(imp(page)).toBeVisible();
+  await expect(imp(page).locator('.imp-cols')).toContainText('As you chose');
+  await expect(imp(page)).toContainText('3 transactions');
+  await expect(imp(page)).toContainText('+$10.00');
+  await page.locator('#import [data-close]').click();
+
+  // the same layout again: read straight away
+  await page.locator('#bankFile').setInputFiles({ name: 'mybank-2.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  await expect(imp(page)).toBeVisible();
+  await expect(page.locator('#columns')).toHaveCount(0);
+  // and a known bank's file can have its columns changed too
+  await imp(page).locator('[data-columns]').click();
+  await expect(page.locator('#columns [data-role=date]')).toHaveValue('0');
+  await page.locator('#columns [data-cancel]').click();
+  await expect(imp(page)).toBeVisible();
+});
+
+test('NAB statements are recognised, dates like “18 Nov 26” included', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'settings');
+  await page.locator('#bankFile').setInputFiles(csv('nab.csv'));
+  await expect(imp(page)).toBeVisible();
+  await expect(imp(page).locator('.imp-cols')).toContainText('NAB layout');
+  await expect(imp(page)).toContainText('3 transactions · 3 Nov – 18 Nov');
+});
+
+test('Up Bank: connect with a token, refresh, review, and only new transactions next time', async ({ page }) => {
+  // A pretend Up API: two accounts, three settled transactions (one a transfer to the saver)
+  const seen = [];
+  const tx = (id, acct, createdAt, value, description) => ({ id, attributes: { status: 'SETTLED', description, rawText: null,
+    amount: { value }, createdAt }, relationships: { account: { data: { id: acct } } } });
+  let txns = [
+    tx('1', 'spend', '2026-11-18T09:14:02+11:00', '-86.40', 'Woolworths'),
+    tx('2', 'spend', '2026-11-17T06:01:55+11:00', '-200.00', 'Transfer to Rainy Day'),
+    tx('3', 'saver', '2026-11-17T06:01:56+11:00', '200.00', 'Transfer from Spending'),
+  ];
+  await page.route('https://api.up.com.au/**', route => {
+    const url = new URL(route.request().url());
+    seen.push({ path: url.pathname, auth: route.request().headers().authorization, since: url.searchParams.get('filter[since]') });
+    if (route.request().headers().authorization !== 'Bearer up:yeah:good') return route.fulfill({ status: 401, json: { errors: [] } });
+    if (url.pathname.endsWith('/util/ping')) return route.fulfill({ json: { meta: { id: 'x', statusEmoji: '⚡️' } } });
+    if (url.pathname.endsWith('/accounts')) return route.fulfill({ json: { data: [
+      { id: 'spend', attributes: { displayName: 'Spending', accountType: 'TRANSACTIONAL', balance: { value: '1913.60' } } },
+      { id: 'saver', attributes: { displayName: 'Rainy Day', accountType: 'SAVER', balance: { value: '5200.00' } } }], links: { next: null } } });
+    if (url.pathname.endsWith('/transactions')) return route.fulfill({ json: { data: txns, links: { next: null } } });
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await openWithSample(page);
+  await tab(page, 'settings');
+  await page.locator('[data-action=open-up]').click();
+  await page.locator('[data-up-connect]').click();
+  await expect(page.locator('#upError')).toContainText('Paste your personal access token');
+  await page.locator('#upForm [name=token]').fill('up:yeah:good');
+  await page.locator('[data-up-connect]').click();
+
+  await expect(imp(page)).toBeVisible();
+  await expect(imp(page).locator('h2')).toHaveText('Import 2 statements');
+  await expect(imp(page)).toContainText('Up, settled transactions · balance $1,913.60');
+  await expect(page.locator('#impAccount')).toHaveValue('Up Spending');            // named for the Up account
+  await expect(imp(page)).toContainText('transfer');
+  await page.locator('#import .sheet-head [data-apply]').click();
+  await expect(page.locator('#toast')).toContainText('Logged');
+  expect(seen.find(s => s.path.endsWith('/transactions')).since).toBeTruthy();
+
+  // the token isn't in the app's data or a backup
+  const stored = await page.evaluate(() => new Promise(resolve => {
+    const req = indexedDB.open('budget-pwa', 1);
+    req.onsuccess = () => { req.result.transaction('settings').objectStore('settings').get('settings').onsuccess = e => resolve(e.target.result); };
+  }));
+  expect(JSON.stringify(stored)).not.toContain('up:yeah');
+  expect(stored.accounts.find(a => a.key === 'Up Rainy Day')).toMatchObject({ kind: 'savings', balance: { amount: 5200 } });
+
+  // again: nothing new
+  await tab(page, 'settings');
+  await page.locator('[data-action=up-refresh]').click();
+  await expect(page.locator('#toast')).toContainText('nothing new');
+  // one more transaction: just that one
+  txns = [...txns, tx('4', 'spend', '2026-11-20T12:00:00+11:00', '-14.99', 'Netflix')];
+  await page.locator('[data-action=up-refresh]').click();
+  await expect(imp(page)).toBeVisible();
+  await expect(imp(page).locator('h2')).toHaveText('Import statement');
+  await expect(imp(page)).toContainText('Netflix');
+  await expect(imp(page)).toContainText('Import 1 payment');                        // the others came in last time
+  await page.locator('#import [data-close]').click();
+
+  // disconnect forgets the token
+  await page.locator('[data-action=open-up]').click();
+  await page.locator('[data-up-disconnect]').click();
+  await expect(page.locator('#upForm')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('budget-up-token'))).toBeNull();
+});

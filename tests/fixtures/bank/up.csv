@@ -1,0 +1,4 @@
+Time,BSB / Account Number,Transaction Type,Payee,Description,Category,Tags,Subtotal (AUD),Currency,Subtotal (Transaction Currency),Round Up (AUD),Total (AUD),Payment Method,Settled Date
+2026-11-18 09:14:02,633-123 123456789,Purchase,Woolworths,Woolworths 1234 Bondi,Groceries,,-86.40,AUD,-86.40,0.00,-86.40,Card,2026-11-19
+2026-11-17 06:01:55,633-123 123456789,Salary,Acme Pty Ltd,SALARY ACME,,,2000.00,AUD,2000.00,0.00,2000.00,,2026-11-17
+2026-11-03 12:00:00,633-123 123456789,Purchase,Netflix,NETFLIX.COM,TV & Music,,-14.99,AUD,-14.99,0.00,-14.99,Card,2026-11-04

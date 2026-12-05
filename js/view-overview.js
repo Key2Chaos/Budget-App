@@ -3,8 +3,12 @@ import * as C from './calc.js';
 import * as Bank from './bank.js';
 import { buildChart, attachChart } from './chart.js';
 import * as R from './reports.js';
-import { localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
+import * as M from './model.js';
+import { goalStatus } from './goals.js';
+import { NEWS, hasNews, guideList } from './help.js';
+import { backupDue, BACKUP_CHANGES, localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
 import { accountName } from './importer.js';
+import { accountOfPayment } from './sheet-entry.js';
 
 export let chartCtl = null;
 export let chartData = [];
@@ -20,19 +24,26 @@ export function renderOverview() {
         <p>Add your bills, subscriptions, contracts and income. You'll see your monthly budget and how it changes over time.</p>
         <button class="btn primary" data-action="add">Add your first payee group</button>
         <button class="btn" data-action="sample">Try it with sample data</button>
-      </div>`;
+      </div>
+      <div class="group-title">How it works</div>
+      <section class="card pad">${guideList()}</section>`;
     return;
   }
 
   const now = new Date();
   const today = C.todayISO();
   const entries = tagFiltered();
-  const needsBackup = !state.settings.lastBackup || C.daysBetween(localDay(state.settings.lastBackup), today) > 30;
-  const backupBanner = needsBackup ? `<button class="banner" data-action="go-settings">
-      <strong>Back up your data</strong><span>Your budget lives only on this device. Save a copy to iCloud Drive.</span></button>` : '';
+  const due = backupDue(today);
+  const backupBanner = due ? `<button class="banner" data-action="go-settings">
+      <strong>Back up your data</strong><span>${due.days === null ? 'Your budget lives only on this device. Save a copy to iCloud Drive.'
+        : `${due.changes >= BACKUP_CHANGES ? `${due.changes} changes` : `${due.days} days`} since your last backup. Save a copy to iCloud Drive.`}</span></button>` : '';
 
+  const newsBanner = hasNews() ? `<div class="news-banner">
+      <button type="button" class="news-open" data-action="open-news"><strong>What’s new</strong><span>${esc(NEWS[0].items.slice(0, 3).map(([t]) => t).join(' · '))} and more</span></button>
+      <button type="button" class="icon-btn small news-x" data-action="dismiss-news" aria-label="Dismiss what’s new">×</button>
+    </div>` : '';
   if (!entries.length) {
-    view.innerHTML = `${backupBanner}${tagBar()}<p class="empty-small">Nothing has all of these tags.</p>`;
+    view.innerHTML = `${newsBanner}${backupBanner}${tagBar()}<p class="empty-small">Nothing has all of these tags.</p>`;
     return;
   }
   const cur = C.monthTotals(entries, now.getFullYear(), now.getMonth());
@@ -55,10 +66,16 @@ export function renderOverview() {
   const start = new Date(now.getFullYear(), now.getMonth() - past + 1, 1);
   chartData = C.series(entries, start.getFullYear(), start.getMonth(), past + FORECAST_MONTHS);
   const currentIdx = past - 1;
+  // "vs last year": each month's spending beside the same month a year earlier
+  const compare = state.chartMode === 'compare';
+  const yoy = R.yearOnYear(entries, start.getFullYear(), start.getMonth(), chartData.length);
+  chartData.forEach((d, i) => { d.prev = yoy[i].before; });
   if (state.sel == null || state.sel >= chartData.length) state.sel = currentIdx;
 
   chartCtl = buildChart(chartData, {
     currentIdx,
+    keys: compare ? ['prev', 'expense'] : ['income', 'expense'],
+    label: compare ? 'Spending by month, and the same month a year earlier' : undefined,
     wide: wideScreen.matches,
     axisFmt: compactMoney,
     monthFmt: d => (d.m === 0 ? String(d.y) : monthShort.format(new Date(d.y, d.m, 1))),
@@ -89,14 +106,15 @@ export function renderOverview() {
     .map(b => R.budgetStatus(state.entries, b, now.getFullYear(), now.getMonth()))
     .sort((a, b) => b.pct - a.pct);
   const pd = filtered ? null : R.untilPayday(state.entries, today, state.settings.paydayId);
+  const goals = filtered ? [] : (state.settings.goals || []).map(g => ({ g, s: goalStatus(g, state.entries, state.settings, today) }));
 
   // Manual payments to make (overdue + next 14 days)
   const pay = C.toPay(entries, today);
 
   // Groups whose bank payments say something's changed: stopped coming, or on a schedule after all
   const checks = [
-    ...entries.filter(e => !e.partOf && C.looksStopped(e, today)).map(e => ({ e, stopped: C.stoppedAfter(e, today) })),
-    ...entries.filter(e => !e.partOf).map(e => ({ e, schedule: Bank.suggestSchedule(e, today) })).filter(x => x.schedule),
+    ...entries.filter(e => !e.partOf && !e.archived && C.looksStopped(e, today)).map(e => ({ e, stopped: C.stoppedAfter(e, today) })),
+    ...entries.filter(e => !e.partOf && !e.archived).map(e => ({ e, schedule: Bank.suggestSchedule(e, today) })).filter(x => x.schedule),
   ];
 
   // Upcoming automatic payments (next 14 days) — manual ones are in "To pay" above
@@ -138,13 +156,27 @@ export function renderOverview() {
   // Breakdown of this month's expenses, by category, tag or group
   const byTag = state.breakdown === 'tag';
   const byGroup = state.breakdown === 'group';
+  // By payee, account or method: each group's amount shared out by its payments (see R.splitByPayments)
+  const byPays = ['payee', 'account', 'method'].includes(state.breakdown) ? state.breakdown : null;
   const cats = {};
   const groupIds = {}; // breakdown by payee group: name → the group's id, to open its transactions
   // month: what this calendar month costs (incl. one-offs); year: 12 × today's monthly rate;
   // last 12 months: what each of those months came to
   const amountOf = e => (yearly ? 12 * R.monthlyAt(e, today) : lastYear ? R.lastYearAmount(e, now) : C.monthAmount(e, now.getFullYear(), now.getMonth()));
   const add = (k, v) => { if (v > 0.005) cats[k] = (cats[k] || 0) + v; };
-  for (const e of entries) {
+  const NO_ACCOUNT = 'No account recorded', NOT_SET = 'Method not set';
+  const payLabels = {
+    payee: { keyOf: (p, e) => (p.payee ? M.keyTitle(state.settings, p.payee) : e.name), fallbackOf: e => e.name },
+    account: { keyOf: (p, e) => { const a = accountOfPayment(p, e); return !a ? 'By hand' : a === 'unknown' ? NO_ACCOUNT : accountName(a); }, fallbackOf: () => NO_ACCOUNT },
+    method: { keyOf: (p, e) => p.method || e.method || NOT_SET, fallbackOf: e => e.method || NOT_SET },
+  };
+  if (byPays) {
+    const span = yearly || lastYear
+      ? { from: C.iso(new Date(months12[0].y, months12[0].m, 1)), to: C.iso(new Date(months12[11].y, months12[11].m + 1, 0)) }
+      : { from: C.iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: C.iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
+    for (const [k2, v] of R.splitByPayments(entries, { amountOf, ...payLabels[byPays], ...span })) cats[k2] = v;
+  }
+  for (const e of byPays ? [] : entries) {
     if (e.type !== 'expense') continue;
     const v = amountOf(e);
     if (!byTag) {
@@ -165,9 +197,10 @@ export function renderOverview() {
     }
   }
   const allCats = Object.entries(cats).sort((a, b) => b[1] - a[1]);
-  // By group there can be dozens: the biggest 12, and the rest together
-  const catList = byGroup && allCats.length > 13
-    ? [...allCats.slice(0, 12), [`${allCats.length - 12} other payee groups`, allCats.slice(12).reduce((n, x) => n + x[1], 0)]]
+  // By group or payee there can be dozens: the biggest 12, and the rest together
+  const many = { group: 'payee groups', payee: 'payees', account: 'accounts', method: 'methods' }[state.breakdown];
+  const catList = many && allCats.length > 13
+    ? [...allCats.slice(0, 12), [`${allCats.length - 12} other ${many}`, allCats.slice(12).reduce((n, x) => n + x[1], 0)]]
     : allCats;
   const catMax = catList.length ? catList[0][1] : 1;
   // Clicking a figure opens the Transactions tab filtered to match (see drillDown in view-transactions.js)
@@ -180,6 +213,7 @@ export function renderOverview() {
   const filterNote = state.tags.length ? `<p class="fine">Showing only payee groups and payments tagged ${state.tags.map(t => '#' + esc(t)).join(' + ')}.</p>` : '';
 
   view.innerHTML = `
+    ${newsBanner}
     ${backupBanner}
     ${tagBar()}
     ${filterNote}
@@ -260,8 +294,23 @@ export function renderOverview() {
       }).join('')}
       </div></section>` : ''}
 
+    ${goals.length ? `<section class="card" data-col="side" id="goalsCard">
+      <div class="card-head"><h3>Savings goals</h3><button class="link small-link" data-action="manage-goals">Edit</button></div>
+      <div class="cats">${goals.map(({ g, s }) => `
+        <button class="cat goal" data-action="manage-goals" data-id="${esc(g.id)}" aria-label="${esc(g.name)}: ${esc(money(s.saved))} of ${esc(money(g.target))}">
+          <div class="cat-top"><span>${esc(g.name)}</span><span>${money(s.saved)} <span class="muted">of ${money(g.target)}</span></span></div>
+          <div class="bar ${s.reached ? 'done' : s.late ? 'over' : ''}"><span style="width:${(s.pct * 100).toFixed(1)}%"></span></div>
+          <div class="cat-note ${s.late ? 'neg' : s.reached ? 'pos' : ''}">${s.missing ? (g.source === 'account' ? 'No balance from that account yet' : 'Its payee group has gone — edit the goal')
+            : s.reached ? 'Reached'
+            : s.late ? `${money(s.left)} to go · was due ${esc(fmtDate(g.date))}`
+            : s.perMonth != null ? `${money(s.left)} to go · ${money(s.perMonth)} a month to reach it by ${esc(fmtDate(g.date))}`
+            : `${money(s.left)} to go · ${Math.round(s.pct * 100)}%`}</div>
+        </button>`).join('')}
+      </div></section>` : ''}
+
     ${pd ? (() => {
-      const bal = state.settings.balance;
+      const total = M.balanceTotal(state.settings); // the accounts you chose, from their statements
+      const bal = total || state.settings.balance;
       const balAge = bal ? C.daysBetween(bal.date, today) : 0;
       let running = bal ? bal.amount : 0;
       const rows = pd.items.map(i => {
@@ -276,11 +325,17 @@ export function renderOverview() {
       const leftAtEnd = bal ? bal.amount + pd.net : null;
       return `<section class="card" data-col="side">
         <div class="card-head"><h3>Until payday</h3><span class="muted">${esc(pd.main.name)} · ${fmtDate(pd.payday)} · ${relDays(pd.days)}</span></div>
-        <label class="row static balance-row">
+        ${total ? `<div class="row static balance-row">
           <div class="row-main"><div class="row-title">Balance now</div>
-            <div class="row-sub">${bal ? `${bal.account ? `from the ${esc(accountName(bal.account))} statement,` : 'entered'} ${relDays(-balAge)}${balAge > 2 ? ' — update it for accuracy' : ''}` : 'Optional — see what’s left after each payment'}</div></div>
+            <div class="row-sub">${esc(total.keys.map(accountName).join(' + '))} · from statements, ${relDays(-balAge)}${balAge > 2 ? ' — import newer ones for accuracy' : ''}
+              · <button type="button" class="link small-link" data-action="open-accounts">Change</button></div></div>
+          <span class="balance-total">${money(total.amount)}</span>
+        </div>` : `<label class="row static balance-row">
+          <div class="row-main"><div class="row-title">Balance now</div>
+            <div class="row-sub">${bal ? `${bal.account ? `from the ${esc(accountName(bal.account))} statement,` : 'entered'} ${relDays(-balAge)}${balAge > 2 ? ' — update it for accuracy' : ''}` : 'Optional — see what’s left after each payment'}${
+              M.accountsOf(state.settings).some(a => a.balance && !a.archived) ? ' · or add up <button type="button" class="link small-link" data-action="open-accounts">your accounts</button>' : ''}</div></div>
           <input id="balance" inputmode="decimal" placeholder="0.00" value="${bal ? bal.amount.toFixed(2) : ''}" aria-label="Current balance">
-        </label>
+        </label>`}
         <div class="pd-summary">
           <div><span class="k">Going out</span><span class="v out">${money(pd.out)}</span></div>
           ${pd.in ? `<div><span class="k">Coming in</span><span class="v pos">${money(pd.in)}</span></div>` : ''}
@@ -301,10 +356,16 @@ export function renderOverview() {
             `<button data-action="range" data-range="${v}" class="${state.range === v ? 'on' : ''}">${l}</button>`).join('')}
         </div>
       </div>
+      <div class="seg small chart-mode" role="group" aria-label="What the chart shows">
+        <button data-action="chart-mode" data-mode="flow" class="${compare ? '' : 'on'}">Income &amp; expenses</button>
+        <button data-action="chart-mode" data-mode="compare" class="${compare ? 'on' : ''}">vs last year</button>
+      </div>
       <div class="chart">${chartCtl.svg}</div>
-      <div class="legend"><span class="sw income"></span>Income <span class="sw expense"></span>Expenses</div>
+      <div class="legend">${compare
+        ? '<span class="sw expense"></span>Spending <span class="sw prev"></span>Same month a year earlier'
+        : '<span class="sw income"></span>Income <span class="sw expense"></span>Expenses'}</div>
       <div class="readout" id="readout"></div>
-      ${insight.length ? `<ul class="insight">${insight.join('')}</ul>` : ''}
+      ${compare ? yoyTable(yoy.slice(0, currentIdx + 1)) : insight.length ? `<ul class="insight">${insight.join('')}</ul>` : ''}
     </section>
 
     ${changes.length ? `<section class="card">
@@ -365,17 +426,19 @@ export function renderOverview() {
     </section>` : ''}
 
     ${catList.length ? `<section class="card">
-      <div class="card-head"><h3>Where it goes</h3>
-        <div class="seg small">
-          <button data-action="breakdown" data-by="category" class="${byTag || byGroup ? '' : 'on'}">Category</button>
-          <button data-action="breakdown" data-by="group" class="${byGroup ? 'on' : ''}">Payee group</button>
-          <button data-action="breakdown" data-by="tag" class="${byTag ? 'on' : ''}">Tag</button>
-        </div></div>
-      <p class="fine">${yearly ? 'Per year at today’s rates' : lastYear ? esc(lastYearLabel) : 'This month'}${byTag ? ' · something with several tags counts towards each' : ''}</p>
+      <div class="card-head"><h3>Where it goes</h3></div>
+      <div class="seg small breakdown-seg" role="group" aria-label="Where it goes, by">
+        ${[['category', 'Category'], ['group', 'Payee group'], ['tag', 'Tag'], ['payee', 'Payee'], ['account', 'Account'], ['method', 'Method']].map(([v, l]) =>
+          `<button data-action="breakdown" data-by="${v}" class="${(state.breakdown || 'category') === v ? 'on' : ''}">${l}</button>`).join('')}
+      </div>
+      <p class="fine">${yearly ? 'Per year at today’s rates' : lastYear ? esc(lastYearLabel) : 'This month'}${byTag ? ' · something with several tags counts towards each'
+        : byPays ? ` · each payee group shared out by its payments${state.breakdown === 'account' ? '; bills with none imported yet are under “No account recorded”' : ''}` : ''}</p>
       <div class="cats">${catList.map(([name, v]) => {
         // "Untagged" and "12 other payee groups" are made up of several things, so they don't open
         const target = byTag ? (name.startsWith('#') ? { kind: 'tag', value: name.slice(1) } : null)
           : byGroup ? (groupIds[name] ? { kind: 'group', value: groupIds[name] } : null)
+          : byPays ? (catList.length === allCats.length || allCats.slice(0, 12).some(x => x[0] === name)) && name !== NO_ACCOUNT && name !== NOT_SET
+            ? { kind: byPays, value: name } : null
           : { kind: 'category', value: name };
         const tag = target ? 'button' : 'div';
         return `
@@ -392,15 +455,38 @@ export function renderOverview() {
   const svg = $('.chart-svg', view);
   const select = i => { state.sel = i; chartCtl.highlight(svg, i); updateReadout(currentIdx); };
   select(state.sel);
-  attachChart(svg, chartCtl, select, { tip: i => chartTip(chartData[i], i > currentIdx) });
+  attachChart(svg, chartCtl, select, { tip: i => chartTip(chartData[i], i > currentIdx, compare ? ['expense', 'prev'] : undefined) });
+}
+
+/** "vs last year": the months shown, newest first, with what they came to a year earlier. */
+function yoyTable(rows) {
+  const shown = rows.slice().reverse().slice(0, 12);
+  const pct = r => (r.pct === null ? 'new' : Math.abs(r.pct) < 1 ? '<1%' : `${r.pct > 0 ? '+' : '−'}${Math.round(Math.abs(r.pct))}%`);
+  const sum = k => rows.reduce((n, r) => n + r[k], 0);
+  const tot = { now: sum('now'), before: sum('before') };
+  tot.diff = tot.now - tot.before;
+  return `<div class="yoy">
+    <div class="yoy-row yoy-head"><span>Month</span><span>Spending</span><span>A year earlier</span><span>Change</span></div>
+    ${shown.map(r => `<div class="yoy-row">
+      <span>${esc(monthYear.format(new Date(r.y, r.m, 1)))}</span>
+      <span>${money(r.now)}</span>
+      <span class="muted">${r.before > 0.005 ? money(r.before) : '—'}</span>
+      <span class="${Math.abs(r.diff) < 0.005 ? 'muted' : r.diff > 0 ? 'neg' : 'pos'}">${Math.abs(r.diff) < 0.005 ? '—' : `${r.diff > 0 ? '+' : '−'}${money(Math.abs(r.diff))}`}<small>${pct(r)}</small></span>
+    </div>`).join('')}
+    ${rows.length > 1 ? `<div class="yoy-row yoy-total"><span>${rows.length} months</span><span>${money(tot.now)}</span><span class="muted">${money(tot.before)}</span>
+      <span class="${tot.diff > 0.005 ? 'neg' : tot.diff < -0.005 ? 'pos' : 'muted'}">${Math.abs(tot.diff) < 0.005 ? '—' : `${tot.diff > 0 ? '+' : '−'}${money(Math.abs(tot.diff))}`}</span></div>` : ''}
+    <p class="fine">Spending each month next to the same month a year before, your share. Red is more than a year ago, green is less.
+      Months before your first payee group show nothing to compare with.</p>
+  </div>`;
 }
 
 /** What the mouse shows over a month of the chart (a click shows it below, with its payments). */
 export function chartTip(d, forecast, keys = ['income', 'expense']) {
-  const names = { income: 'Income', expense: 'Expenses' };
+  const names = { income: 'Income', expense: keys.includes('prev') ? 'Spending' : 'Expenses', prev: 'A year earlier' };
   return `<div class="c-tip-month">${esc(monthLong.format(new Date(d.y, d.m, 1)))}${forecast ? ' <span>forecast</span>' : ''}</div>
     ${keys.map(k => `<div class="c-tip-row"><i class="sw ${k}"></i>${names[k]}<b>${money(d[k])}</b></div>`).join('')}
-    ${keys.length > 1 ? `<div class="c-tip-row c-tip-net">Net<b class="${d.net >= 0 ? 'pos' : 'neg'}">${money(d.net)}</b></div>` : ''}`;
+    ${keys.includes('prev') ? `<div class="c-tip-row c-tip-net">Change<b class="${d.expense - d.prev > 0.005 ? 'neg' : 'pos'}">${d.expense >= d.prev ? '+' : '−'}${money(Math.abs(d.expense - d.prev))}</b></div>`
+      : keys.length > 1 ? `<div class="c-tip-row c-tip-net">Net<b class="${d.net >= 0 ? 'pos' : 'neg'}">${money(d.net)}</b></div>` : ''}`;
 }
 
 // Wide screens: cards marked data-col="side" go in a narrower right-hand column. On a phone the
@@ -416,13 +502,20 @@ export function updateReadout(currentIdx) {
   const d = chartData[state.sel];
   if (!d) return;
   const label = monthLong.format(new Date(d.y, d.m, 1)) + (state.sel > currentIdx ? ' (forecast)' : '');
+  const before = monthLong.format(new Date(d.y - 1, d.m, 1));
+  const diff = d.expense - (d.prev ?? 0);
   $('#readout').innerHTML = `
     <div class="ro-month">${esc(label)}</div>
-    <div class="ro-grid">
+    ${state.chartMode === 'compare' ? `<div class="ro-grid">
+      <span><i class="sw expense"></i>${money(d.expense)}</span>
+      <span><i class="sw prev"></i>${money(d.prev)} <span class="muted ro-sub">in ${esc(before)}</span></span>
+      <span class="${Math.abs(diff) < 0.005 ? 'muted' : diff > 0 ? 'neg' : 'pos'}">${Math.abs(diff) < 0.005 ? 'Same as a year earlier'
+        : `${diff > 0 ? 'Up' : 'Down'} ${money(Math.abs(diff))}${d.prev > 0.005 ? ` (${Math.round((Math.abs(diff) / d.prev) * 100)}%)` : ''}`}</span>
+    </div>` : `<div class="ro-grid">
       <span><i class="sw income"></i>${money(d.income)}</span>
       <span><i class="sw expense"></i>${money(d.expense)}</span>
       <span class="${d.net >= 0 ? 'pos' : 'neg'}">Net ${money(d.net)}</span>
-    </div>
+    </div>`}
     ${state.sel <= currentIdx ? `<button class="link small-link ro-drill" data-action="drill" data-kind="month" data-value=""
       data-period="m:${d.y}-${String(d.m + 1).padStart(2, '0')}" data-type="all" data-label="${esc(monthLong.format(new Date(d.y, d.m, 1)))}" data-amount=""
       data-note="">See the payments ›</button>` : ''}`;

@@ -27,7 +27,7 @@ const SORTS = [['date:-1', 'Newest first'], ['date:1', 'Oldest first'], ['amount
 
 /** Filters as they are when the page is first opened. */
 export const freshFilters = () => ({
-  q: '', period: 'all', from: '', to: '', type: 'all', category: '', group: '', account: '', method: '',
+  q: '', period: 'all', from: '', to: '', type: 'all', category: '', group: '', account: '', method: '', payee: '',
   sort: 'date', dir: -1, sel: new Set(), limit: PAGE, origin: null, panelOpen: null, showFilters: false,
 });
 state.tx = freshFilters();
@@ -106,6 +106,7 @@ export function filterRows(rows, tx, range) {
     && (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)
     && (!tx.account || r.account === tx.account)
     && (!tx.method || lc(r.method) === lc(tx.method))
+    && (!tx.payee || lc(shown(r, 'payee')) === lc(tx.payee))
     && (!q || [r.payee, r.group, r.category, r.account, r.method, r.p.note, Math.abs(r.amount).toFixed(2), r.p.memo, ...C.paymentTags(r.p, r.e).map(t => '#' + t)].some(f => lc(f).includes(q))));
   const k = tx.sort, d = tx.dir;
   const cmp = k === 'amount' ? (a, b) => a.amount - b.amount
@@ -151,7 +152,7 @@ export function renderTransactions() {
   const all = allRows(entries);
   const rows = filterRows(all, tx, range);
   // The Overview's figures are per payee group, so they can't follow the account, method or search filters
-  const countable = !tx.account && !tx.method && !tx.q.trim();
+  const countable = !tx.account && !tx.method && !tx.payee && !tx.q.trim();
   const groups = groupBreakdown(entries, rows, tx, range, countable);
   for (const k of [...tx.sel]) if (!rows.some(r => r.key === k)) tx.sel.delete(k); // only what's on show
 
@@ -160,9 +161,9 @@ export function renderTransactions() {
   const shared = rows.some(r => C.payShareOf(r.p, r.e) < 1);
   const sel = rows.filter(r => tx.sel.has(r.key));
   const selTotal = sel.reduce((s, r) => s + r.mine, 0);
-  const filtersOn = tx.q || tx.period !== 'all' || tx.type !== 'all' || tx.category || tx.group || tx.account || tx.method;
+  const filtersOn = tx.q || tx.period !== 'all' || tx.type !== 'all' || tx.category || tx.group || tx.account || tx.method || tx.payee;
 
-  const onCount = [tx.period !== 'all', tx.category, tx.group, tx.account, tx.method].filter(Boolean).length;
+  const onCount = [tx.period !== 'all', tx.category, tx.group, tx.account, tx.method, tx.payee].filter(Boolean).length;
   const groupOpts = state.entries.filter(e => tx.type === 'all' || e.type === tx.type).sort((a, b) => a.name.localeCompare(b.name));
   const sortBtn = (k, label, extra = '') => {
     const on = tx.sort === k;
@@ -227,6 +228,7 @@ export function renderTransactions() {
         <label><span>Category</span><select data-tx="category">${options(uniqSorted(state.entries.map(categoryOf)), tx.category, 'All categories')}</select></label>
         <label><span>Payee group</span><select data-tx="group"><option value="">All payee groups</option>${groupOpts.map(e =>
           `<option value="${esc(e.id)}" ${tx.group === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>
+        ${tx.payee ? `<label><span>Payee</span><select data-tx="payee">${options(uniqSorted(all.map(r => shown(r, 'payee'))), tx.payee, 'All payees')}</select></label>` : ''}
         <label><span>Account</span><select data-tx="account">${options(uniqSorted(all.map(r => r.account)), tx.account, 'All accounts')}</select></label>
         <label><span>Method</span><select data-tx="method">${options(uniqSorted(all.map(r => r.method)), tx.method, 'All methods')}</select></label>
         <label class="tx-sortby"><span>Sort</span><select data-tx="sortby">${SORTS.map(([v, l]) =>
@@ -390,6 +392,8 @@ export function drillDown({ kind, value, period = 'month', type = 'all', label =
   else if (kind === 'group') tx.group = value;
   else if (kind === 'type') tx.type = value;
   else if (kind === 'account') tx.account = value;
+  else if (kind === 'method') tx.method = value;
+  else if (kind === 'payee') tx.payee = value;
   else if (kind === 'tag' && !state.tags.some(t => lc(t) === lc(value))) state.tags = [...state.tags, value];
   tx.origin = { label, amount, note, back };
   state.tx = tx;

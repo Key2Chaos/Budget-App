@@ -33,6 +33,31 @@ export const findAccount = (s, name) => {
   return accountsOf(s).find(a => lc(a.key) === n || lc(a.name) === n)?.key;
 };
 
+/** Accounts you still use: archived ones are left out of lists and pickers (their payments stay). */
+export const activeAccounts = s => accountsOf(s).filter(a => !a.archived);
+
+/**
+ * "Balance now" as the total of the accounts you chose (settings.balanceAccounts), from each one's
+ * newest statement: { amount, date (the oldest of them), keys } — or null when none are chosen or
+ * none of them has a balance yet. Archived accounts don't count.
+ */
+export function balanceTotal(s) {
+  const chosen = new Set((s.balanceAccounts || []).map(lc));
+  const with_ = activeAccounts(s).filter(a => chosen.has(lc(a.key)) && a.balance && Number.isFinite(a.balance.amount));
+  if (!with_.length) return null;
+  return {
+    amount: Math.round(with_.reduce((n, a) => n + a.balance.amount, 0) * 100) / 100,
+    date: with_.map(a => a.balance.date).sort()[0],
+    keys: with_.map(a => a.key),
+  };
+}
+
+/** Whether an account's balance is part of "Balance now". */
+export const inBalance = (s, key) => (s.balanceAccounts || []).some(k => lc(k) === lc(key));
+/** The balanceAccounts list with this account in or out. */
+export const withBalanceAccount = (s, key, on) =>
+  [...(s.balanceAccounts || []).filter(k => lc(k) !== lc(key)), ...(on ? [key] : [])];
+
 /** Accounts with these keys added (newest first, as `bankAccounts` was), kinds guessed by `kindOf`. */
 export function withAccounts(s, keys, kindOf = () => 'transaction') {
   const out = [...accountsOf(s)];

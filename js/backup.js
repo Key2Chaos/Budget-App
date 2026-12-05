@@ -1,5 +1,5 @@
 // Backup export / import, spreadsheet export, and sample data.
-import { db } from './db.js';
+import { db, resetChanges } from './db.js';
 import * as C from './calc.js';
 import * as R from './reports.js';
 import * as Bank from './bank.js';
@@ -38,7 +38,8 @@ export async function exportBackup() {
     return;
   }
   state.settings.lastBackup = new Date().toISOString();
-  await saveSettings();
+  await saveSettings({ quiet: true });
+  resetChanges();
   render();
   toast('Backup created');
 }
@@ -105,6 +106,11 @@ export async function importBackup(file) {
     const have = new Set((state.settings.budgets || []).map(b => `${b.kind}:${b.label.toLowerCase()}`));
     const extra = (settings.budgets || []).filter(b => !have.has(`${b.kind}:${b.label.toLowerCase()}`));
     if (extra.length) state.settings.budgets = [...(state.settings.budgets || []), ...extra];
+    // …and the history behind "Undo last import", when this device has none of its own
+    if (!(state.settings.importLog || []).length && (settings.importLog || []).length) state.settings.importLog = settings.importLog;
+    // …and savings goals it doesn't have (by id)
+    const goals = (settings.goals || []).filter(g => !(state.settings.goals || []).some(x => x.id === g.id));
+    if (goals.length) state.settings.goals = [...(state.settings.goals || []), ...goals];
     // …and accounts and payees it doesn't know yet (a payee already here keeps what you set on this device)
     const accs = (settings.accounts || []).filter(a => !M.accountByKey(state.settings, a.key));
     if (accs.length) state.settings.accounts = [...M.accountsOf(state.settings), ...accs];
