@@ -4,6 +4,7 @@ import * as Bank from './bank.js';
 import { buildChart, attachChart } from './chart.js';
 import * as R from './reports.js';
 import * as M from './model.js';
+import { goalStatus } from './goals.js';
 import { backupDue, BACKUP_CHANGES, localDay, FORECAST_MONTHS, state, $, esc, money, dueAmount, signed, compactMoney, monthShort, monthLong, monthYear, dayShort, fmtDate, relDays, tagFiltered, tagBar, view, wideScreen } from './core.js';
 import { accountName } from './importer.js';
 import { accountOfPayment } from './sheet-entry.js';
@@ -98,6 +99,7 @@ export function renderOverview() {
     .map(b => R.budgetStatus(state.entries, b, now.getFullYear(), now.getMonth()))
     .sort((a, b) => b.pct - a.pct);
   const pd = filtered ? null : R.untilPayday(state.entries, today, state.settings.paydayId);
+  const goals = filtered ? [] : (state.settings.goals || []).map(g => ({ g, s: goalStatus(g, state.entries, state.settings, today) }));
 
   // Manual payments to make (overdue + next 14 days)
   const pay = C.toPay(entries, today);
@@ -282,6 +284,20 @@ export function renderOverview() {
           <div class="cat-note ${s.over ? 'neg' : ''}">${s.over ? `Over by ${money(-s.left)}` : `${money(s.left)} left`}</div>
         </${value ? 'button' : 'div'}>`;
       }).join('')}
+      </div></section>` : ''}
+
+    ${goals.length ? `<section class="card" data-col="side" id="goalsCard">
+      <div class="card-head"><h3>Savings goals</h3><button class="link small-link" data-action="manage-goals">Edit</button></div>
+      <div class="cats">${goals.map(({ g, s }) => `
+        <button class="cat goal" data-action="manage-goals" data-id="${esc(g.id)}" aria-label="${esc(g.name)}: ${esc(money(s.saved))} of ${esc(money(g.target))}">
+          <div class="cat-top"><span>${esc(g.name)}</span><span>${money(s.saved)} <span class="muted">of ${money(g.target)}</span></span></div>
+          <div class="bar ${s.reached ? 'done' : s.late ? 'over' : ''}"><span style="width:${(s.pct * 100).toFixed(1)}%"></span></div>
+          <div class="cat-note ${s.late ? 'neg' : s.reached ? 'pos' : ''}">${s.missing ? (g.source === 'account' ? 'No balance from that account yet' : 'Its payee group has gone — edit the goal')
+            : s.reached ? 'Reached'
+            : s.late ? `${money(s.left)} to go · was due ${esc(fmtDate(g.date))}`
+            : s.perMonth != null ? `${money(s.left)} to go · ${money(s.perMonth)} a month to reach it by ${esc(fmtDate(g.date))}`
+            : `${money(s.left)} to go · ${Math.round(s.pct * 100)}%`}</div>
+        </button>`).join('')}
       </div></section>` : ''}
 
     ${pd ? (() => {

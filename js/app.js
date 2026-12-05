@@ -11,6 +11,7 @@ import { accountActions, accountChange } from './view-accounts.js';
 import { openSheet, switchGroup, setSkip } from './sheet-entry.js';
 import { startCellEdit } from './cell-edit.js';
 import { manageBudgets } from './sheet-budgets.js';
+import { manageGoals } from './sheet-goals.js';
 import { forgetRules, openUndoImports, undoLastImport, renameAccount, startBankImport } from './importer.js';
 import { openManage } from './sheet-labels.js';
 import { openAccounts } from './sheet-accounts.js';
@@ -73,6 +74,7 @@ const actions = {
   },
   'manage-labels': () => openManage('category'),
   'manage-budgets': manageBudgets,
+  'manage-goals': t => manageGoals(t.dataset.id || null),
   'import-bank': () => $('#bankFile').click(),
   shortcuts: () => openShortcuts(),
   'rename-account': t => renameAccount(t.dataset.key),
@@ -135,7 +137,7 @@ const actions = {
     if (!confirm('Erase ALL payee groups on this device? Export a backup first if you might need them.')) return;
     if (!confirm('Are you sure? This cannot be undone.')) return;
     await db.clearEntries();
-    Object.assign(state.settings, { lastBackup: null, budgets: [], balance: null, paydayId: null,
+    Object.assign(state.settings, { lastBackup: null, budgets: [], goals: [], balanceAccounts: [], balance: null, paydayId: null,
       ignoredTxns: [], transfers: [], accounts: [], payees: [], importLog: [] });
     await saveSettings();
     await reload();

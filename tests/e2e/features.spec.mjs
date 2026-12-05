@@ -248,3 +248,43 @@ test.describe('undo', () => {
     await expect(rows.first().locator('[name=paydate]')).toHaveValue(first);
   });
 });
+
+test('savings goals: add one, see it on the Overview, update it, delete with Undo', async ({ page }) => {
+  await openWithSample(page);
+  await tab(page, 'settings');
+  await page.locator('[data-action=manage-goals]').click();
+  await page.locator('#goalForm [name=name]').fill('Holiday');
+  await page.locator('#goalForm [name=target]').fill('3000');
+  await page.locator('#goalForm [name=date]').fill('2027-05-21');
+  await page.locator('#goalForm [name=saved]').fill('1200');
+  await page.locator('[data-save-goal]').click();
+  await expect(page.locator('#goals .label-row')).toContainText('£1,200.00 of £3,000.00 · by 21 May 2027');
+
+  // or what's gone to a payee group: the sample's £200 a month to Savings
+  await page.locator('#goalForm [name=name]').fill('House deposit');
+  await page.locator('#goalForm [name=target]').fill('20000');
+  await page.locator('#goalForm [value=group]').check({ force: true });
+  await expect(page.locator('#goalForm [name=account]')).toBeHidden();
+  await page.locator('#goalForm [name=groupId]').selectOption({ label: 'Savings' });
+  await page.locator('#goalForm [name=from]').fill('2026-06-01');
+  await page.locator('[data-save-goal]').click();
+  await page.locator('#goals [data-close]').click();
+
+  await tab(page, 'overview');
+  const goals = card(page, 'Savings goals');
+  await expect(goals.locator('.cat').first()).toContainText('£1,800.00 to go · £300.00 a month to reach it by 21 May 2027');
+  await expect(goals.locator('.cat').nth(1)).toContainText('£1,200.00 of £20,000.00'); // Jun–Nov: 6 × £200
+
+  await goals.locator('.cat').first().click();
+  await expect(page.locator('#goals h2')).toHaveText('Savings goals');
+  await page.locator('#goalForm [name=saved]').fill('3000');
+  await page.locator('[data-save-goal]').click();
+  await page.locator('#goals [data-close]').click();
+  await expect(goals.locator('.cat').first()).toContainText('Reached');
+
+  await goals.getByRole('button', { name: 'Edit' }).click();
+  await page.locator('#goals [data-delete-goal]').first().click();
+  await expect(page.locator('#goals .label-row')).toHaveCount(1);
+  await page.locator('#toast .toast-undo').click();
+  await expect(page.locator('#goals .label-row')).toHaveCount(2);
+});

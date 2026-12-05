@@ -106,6 +106,9 @@ export async function importBackup(file) {
     const have = new Set((state.settings.budgets || []).map(b => `${b.kind}:${b.label.toLowerCase()}`));
     const extra = (settings.budgets || []).filter(b => !have.has(`${b.kind}:${b.label.toLowerCase()}`));
     if (extra.length) state.settings.budgets = [...(state.settings.budgets || []), ...extra];
+    // …and savings goals it doesn't have (by id)
+    const goals = (settings.goals || []).filter(g => !(state.settings.goals || []).some(x => x.id === g.id));
+    if (goals.length) state.settings.goals = [...(state.settings.goals || []), ...goals];
     // …and accounts and payees it doesn't know yet (a payee already here keeps what you set on this device)
     const accs = (settings.accounts || []).filter(a => !M.accountByKey(state.settings, a.key));
     if (accs.length) state.settings.accounts = [...M.accountsOf(state.settings), ...accs];

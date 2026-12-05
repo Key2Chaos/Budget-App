@@ -9,6 +9,7 @@
 import { FREQ } from './calc.js';
 import { payeeKey, guessMethod, guessAccountKind } from './bank.js';
 import { normalizeAccounts, normalizePayees } from './model.js';
+import { normalizeGoals } from './goals.js';
 
 export const APP_ID = 'budget-pwa';
 export const SCHEMA_VERSION = 5;
@@ -270,6 +271,9 @@ function normalizeSettings(raw) {
   if (accounts.length) out.accounts = accounts;
   const payees = normalizePayees(raw?.payees);
   if (payees.length) out.payees = payees;
+  // Savings goals (Dec 2026, optional; see js/goals.js)
+  const goals = normalizeGoals(raw?.goals);
+  if (goals.length) out.goals = goals;
   // "Balance now" as the total of these accounts (Dec 2026, optional): account keys
   if (Array.isArray(raw?.balanceAccounts)) {
     const list = [...new Set(raw.balanceAccounts.filter(k => typeof k === 'string' && k.trim()))];

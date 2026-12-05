@@ -36,6 +36,8 @@ const ASSETS = [
   './js/sheet-paytags.js',
   './js/sheet-payment.js',
   './js/cell-edit.js',
+  './js/goals.js',
+  './js/sheet-goals.js',
   './fonts/AtkinsonHyperlegibleNext-latin.woff2',
   './fonts/AtkinsonHyperlegibleNext-latin-ext.woff2',
   './fonts/AtkinsonHyperlegibleMono-latin.woff2',

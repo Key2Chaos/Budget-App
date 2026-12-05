@@ -1232,3 +1232,28 @@ test('Balance now: the total of the accounts chosen, archived ones left out', ()
   assert.equal(M.balanceTotal({ ...s, balanceAccounts: [] }), null);
   assert.deepEqual(M.withBalanceAccount(s, 'CARD', false), ['everyday', 'Old']);
 });
+
+test('savings goals: typed in, an account balance, or paid to a payee group; a month to put away', async () => {
+  const G = await import('../js/goals.js');
+  const [manual, acct, grp] = G.normalizeGoals([
+    { id: 'a', name: ' Holiday ', target: '3000', date: '2027-05-21', source: 'manual', saved: '1200' },
+    { id: 'b', name: 'Emergency', target: 5000, source: 'account', account: 'savings' },
+    { id: 'c', name: 'Car', target: 1000, date: '2026-10-01', source: 'group', groupId: 'sav', from: '2026-08-01' },
+    { id: 'd', name: '', target: 10 }, { id: 'e', name: 'Nothing', target: 0 }, { id: 'a', name: 'Dup', target: 5 }]);
+  assert.equal(G.normalizeGoals([{ id: 'x', name: 'y', target: 1 }, { id: 'z' }]).length, 1);
+  assert.deepEqual([manual.name, manual.target, manual.saved, acct.date], ['Holiday', 3000, 1200, null]);
+  const today = '2026-11-21';
+  const m = G.goalStatus(manual, [], {}, today);
+  assert.deepEqual([m.saved, m.left, m.monthsLeft, m.perMonth, m.reached], [1200, 1800, 6, 300, false]);
+  const settings = { accounts: [{ key: 'Savings', balance: { amount: 5200, date: '2026-11-20' } }] };
+  assert.deepEqual(G.goalStatus(acct, [], settings, today), { saved: 5200, left: 0, reached: true, late: false, monthsLeft: null, missing: false, pct: 1, perMonth: null });
+  assert.equal(G.goalStatus(acct, [], {}, today).missing, true);
+  const sav = normalizeEntry({ id: 'sav', type: 'expense', name: 'To savings', frequency: 'monthly', startDate: '2026-01-15',
+    prices: [{ from: '2026-01-15', amount: 200 }] });
+  const c = G.goalStatus(grp, [sav], {}, today);
+  assert.deepEqual([c.saved, c.late, c.perMonth], [800, true, null], 'Aug–Nov transfers on the schedule; its date has passed');
+  const logged = { ...sav, payments: [{ id: 'p', date: '2026-09-15', amount: 250 }, { id: 'q', date: '2026-07-15', amount: 999 }] };
+  assert.equal(G.goalStatus(grp, [logged], {}, today).saved, 250, 'logged payments since the goal began, not the schedule');
+  const { settings: back } = migrateBackup({ app: 'budget-pwa', version: SCHEMA_VERSION, entries: [], settings: { goals: [manual, { bad: 1 }] } });
+  assert.deepEqual(back.goals, [manual], 'goals go in backups');
+});

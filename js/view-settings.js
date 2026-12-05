@@ -35,6 +35,13 @@ export async function renderSettings() {
           : 'Set monthly limits for a category, payee group or tag'}</div></div>
         <span class="chev" aria-hidden="true">›</span>
       </button>
+      <button class="row" data-action="manage-goals">
+        <div class="row-main"><div class="row-title">Savings goals</div>
+        <div class="row-sub">${(state.settings.goals || []).length
+          ? `${state.settings.goals.length} goal${state.settings.goals.length === 1 ? '' : 's'}: ${esc(state.settings.goals.map(g => g.name).join(', '))}`
+          : 'Save up for something: a target, a date and your progress'}</div></div>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
       ${(() => {
         const incomes = state.entries.filter(e => e.type === 'income' && e.frequency !== 'once' && !C.isEnded(e) && !C.isIrregular(e));
         if (!incomes.length) return '';

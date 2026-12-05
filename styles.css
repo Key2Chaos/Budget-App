@@ -935,3 +935,8 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 0.5px s
 .yoy-head > span + span { font-family: var(--sans); }
 .yoy-total { font-weight: 600; }
 .c-dot.c-prev, .c-hl-dot.c-prev, .c-hv-dot.c-prev { stroke-dasharray: none; }
+
+/* ---------- Savings goals ---------- */
+.bar.done span { background: var(--pos); }
+.goal-src[hidden] { display: none; }
+.cat.goal { width: 100%; }
